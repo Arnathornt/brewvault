@@ -3,7 +3,7 @@
 A self-hosted manager for a Magic: The Gathering card collection that will grow into a deck lab.
 *Vault* is the collection; *brew* is a deck of your own.
 
-**Status:** design done, no code yet. Phase F1a is next.
+**Status:** project skeleton in place, no features yet. Phase F1a is next.
 
 This is also a learning project focused on backend engineering: PostgreSQL first, then background jobs,
 observability and Kubernetes. Every structural decision is recorded as an ADR.
@@ -26,8 +26,20 @@ Details: [docs/product/scope.md](docs/product/scope.md). Decisions: [docs/adr/](
 
 ## Stack
 
-Python, Django with server-rendered templates and htmx, PostgreSQL. A modular monolith with two modules,
-`catalog` and `collection`.
+Python 3.14, Django with server-rendered templates and htmx (not added yet), PostgreSQL 18 through psycopg.
+A modular monolith with two modules, `catalog` and `collection`.
+
+## Running it
+
+You need [uv](https://docs.astral.sh/uv/) and Docker.
+
+```sh
+make db-up   # development database on 127.0.0.1:5432
+make run     # http://127.0.0.1:8000/health/
+make check   # lint, types, module boundaries and tests
+```
+
+The defaults are for local use only. Do not expose this to a network.
 
 ## Card data and licence
 
