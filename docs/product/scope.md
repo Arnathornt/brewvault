@@ -1,0 +1,60 @@
+# Scope
+
+Agreed on 2026-12-24. Terms are defined in [the glossary](../../GLOSSARY.md).
+
+## Problem
+
+The free version of ManaBox limits the number of boxes. The owner wants to say where each card is, with no
+limit, see what the collection is worth over time, and later build and evaluate decks. The collection has
+more than 3,000 cards and is used once or twice a week.
+
+## Requirements
+
+**brewvault is the source of truth. ManaBox is only the scanner.**
+
+- Import only adds copies. It never removes or changes them, and it warns when a file was already imported.
+  Every copy remembers its origin.
+- Unlimited locations. Moving means: filter, select several copies, choose the destination.
+- Every movement is recorded. Any of them can be undone while its copies are still where it left them.
+- Current price for every card. A manual command stores today's snapshot for owned cards; gaps are accepted.
+- Prices come from the English printing (in a spot check of four cards, other languages had none). USD and
+  EUR, normal and foil. Etched prices exist only in USD.
+- Runs locally, used from a desktop browser. One user, no login.
+
+### Decks (F3)
+
+A theoretical deck moves nothing. Activating it decides card by card: *owned* (the copy moves), *bought* (a
+new copy) or *proxy*. "All real" and "with proxies" are shortcuts. If a copy is in another active deck, the
+app warns and asks what to do.
+
+## Phases
+
+| Phase | Contents |
+|---|---|
+| F1a Organise | Import, locations, bulk move, history and undo, current price and snapshot. Filters: name, colour, type and subtype, rarity, set, mana value, location |
+| F1b Complete | Manual add and edit, price range filter, oracle tags, importing a single box from a CSV, drag and drop |
+| F2 Production | Daily ingestion, price charts, alerts |
+| F3a Decks / F3b Consistency | Theoretical and active decks / Monte Carlo simulation |
+| F4 Lab / F5 Scale | Batches of Forge games / Kubernetes jobs |
+| Optional | Own card scanner, LLM assistant, Scryfall search syntax |
+
+Each phase must be useful on its own. F1a is done when the real CSV is imported, cards are moved to a deck
+location, found again with filters and a movement is undone.
+
+Filters are modelled as a query object (a list of conditions), so a future Scryfall-syntax parser can produce
+the same object.
+
+## External data
+
+**Scryfall** ([docs](https://scryfall.com/docs/api))
+- Bulk files are published daily and have no rate limit. The API allows 2 requests/s for card search and
+  10 requests/s otherwise. `User-Agent` and `Accept` headers are required.
+- *Default Cards* (every card in English or its only language) is enough.
+- Bulk prices are stale after 24 hours and there is no past history.
+- Do not put Scryfall data behind a paywall or merely repackage it. Do not crop or distort card images.
+
+**ManaBox** export columns: `Binder Name, Binder Type, Name, Set code, Set name, Collector number, Foil,
+Rarity, Quantity, ManaBox ID, Scryfall ID, Purchase price, Misprint, Altered, Condition, Language, Purchase
+price currency`.
+- `Scryfall ID` links each row to a card. `Binder Name` is the location.
+- A row has a `Quantity`. Do not assume that a Scryfall ID appears in only one row.

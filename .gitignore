@@ -1,0 +1,28 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Real collection data and database dumps never go into the repository
+*.csv
+!tests/fixtures/**/*.csv
+data/
+dumps/
+*.dump
+*.sql.gz
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+
+# Local agent and editor files
+.claude/settings.local.json
+.claude/.cc-writes/
+.claude/scheduled_tasks.json
+.idea
+.vscode
