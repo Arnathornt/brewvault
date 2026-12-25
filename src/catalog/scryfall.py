@@ -40,6 +40,7 @@ def read_cards(path: Path) -> Iterator[CardData]:
     """Yield the paper cards of a gzipped JSON Lines file, one at a time."""
     try:
         with gzip.open(path, "rt", encoding="utf-8") as lines:
+            number = 0
             for number, line in enumerate(lines, start=1):
                 try:
                     raw = json.loads(line, parse_float=Decimal)
@@ -48,6 +49,9 @@ def read_cards(path: Path) -> Iterator[CardData]:
                     raise ScryfallError(f"Invalid card on line {number}: {error!r}") from error
                 if card:
                     yield card
+            # An empty file reads without error and would pass for a refresh that changed nothing.
+            if number == 0:
+                raise ScryfallError("The bulk file is empty")
     except (OSError, EOFError, UnicodeError, zlib.error) as error:
         raise ScryfallError(f"Could not read the bulk file: {error!r}") from error
 

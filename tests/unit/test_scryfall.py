@@ -174,3 +174,12 @@ def test_refuses_a_download_address_that_is_not_https(tmp_path: Path) -> None:
         pytest.raises(ScryfallError),
     ):
         download_default_cards(tmp_path / "bulk.gz")
+
+
+@pytest.mark.parametrize("contents", [b"", gzip.compress(b"")])
+def test_fails_on_an_empty_file(tmp_path: Path, contents: bytes) -> None:
+    path = tmp_path / "bulk.gz"
+    path.write_bytes(contents)
+
+    with pytest.raises(ScryfallError, match="empty"):
+        list(read_cards(path))
