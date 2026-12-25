@@ -8,7 +8,19 @@ from uuid import UUID
 
 from django.contrib.postgres.aggregates import ArrayAgg
 from django.db import connection, transaction
-from django.db.models import BooleanField, Case, Count, ExpressionWrapper, F, Max, Q, QuerySet, When
+from django.db.models import (
+    BooleanField,
+    Case,
+    Count,
+    Exists,
+    ExpressionWrapper,
+    F,
+    Max,
+    OuterRef,
+    Q,
+    QuerySet,
+    When,
+)
 
 from catalog.services import missing_cards
 from collection.filters import Condition, to_q
@@ -45,6 +57,15 @@ class MoveResult:
 
 
 @dataclass(frozen=True)
+class MovementRoute:
+    """The copies of one movement that went from one location to another."""
+
+    copies: int
+    from_name: str
+    to_name: str
+
+
+@dataclass(frozen=True)
 class LocationSummary:
     id: int
     name: str
@@ -53,6 +74,10 @@ class LocationSummary:
 
 class MoveError(Exception):
     """The move cannot be made. The message is shown to the user."""
+
+
+class UndoError(Exception):
+    """The movement cannot be undone. The message is shown to the user."""
 
 
 class LocationNameError(Exception):
@@ -191,6 +216,111 @@ def move_copies(
     return MoveResult(moved=len(moving), location_name=destination.name)
 
 
+def undo_movement(movement_id: int) -> int:
+    """Record the movement that sends the copies back, and return how many there are.
+
+    Only the last movement of all its copies can be undone. The undo is then the last one, so
+    undoing it is a redo.
+    """
+    with transaction.atomic():
+        lines = list(MovedCopy.objects.filter(movement_id=movement_id))
+        if not lines:
+            raise UndoError("That movement does not exist.")
+        # The same lock, in the same order, as a move. The checks come after it: before it,
+        # another move or undo of these copies could still be on its way.
+        ids = [line.copy_id for line in lines]
+        list(Copy.objects.select_for_update().filter(pk__in=ids).order_by("pk"))
+
+        if Movement.objects.filter(undoes_id=movement_id).exists():
+            raise UndoError("That movement is already undone. Nothing was moved.")
+        if MovedCopy.objects.filter(_moved_since(movement_id), movement_id=movement_id).exists():
+            raise UndoError("Some of the copies have moved since. Nothing was moved.")
+
+        undo = Movement.objects.create(undoes_id=movement_id)
+        MovedCopy.objects.bulk_create(
+            MovedCopy(
+                movement=undo,
+                copy_id=line.copy_id,
+                from_location_id=line.to_location_id,
+                to_location_id=line.from_location_id,
+            )
+            for line in lines
+        )
+        # One update for each location the copies go back to.
+        origins: dict[int, list[int]] = {}
+        for line in lines:
+            origins.setdefault(line.from_location_id, []).append(line.copy_id)
+        for location_id, copy_ids in origins.items():
+            Copy.objects.filter(pk__in=copy_ids).update(location_id=location_id)
+    return len(lines)
+
+
+def list_movements() -> QuerySet[Movement, Any]:
+    """Every movement, newest first, with whether it is undone and whether it can be."""
+    moved_since = MovedCopy.objects.filter(
+        # Two levels out from the line: the movement of the history row.
+        _moved_since(OuterRef(OuterRef("pk"))),
+        movement=OuterRef("pk"),
+    )
+    return Movement.objects.annotate(
+        undone=Exists(Movement.objects.filter(undoes=OuterRef("pk"))),
+        can_undo=~Exists(moved_since),
+    ).order_by("-pk")
+
+
+def movement_routes(movement_ids: Iterable[int]) -> dict[int, list[MovementRoute]]:
+    """Where the copies of each movement went from and to, with one query for all of them."""
+    groups = (
+        MovedCopy.objects.filter(movement_id__in=list(movement_ids))
+        .values_list("movement_id", "from_location__name", "to_location__name")
+        .annotate(copies=Count("id"))
+        .order_by("movement_id", "from_location__name", "to_location__name")
+    )
+    routes: dict[int, list[MovementRoute]] = {}
+    for movement_id, from_name, to_name, copies in groups:
+        routes.setdefault(movement_id, []).append(MovementRoute(copies, from_name, to_name))
+    return routes
+
+
+def find_movement(movement_id: int) -> Movement | None:
+    return Movement.objects.filter(pk=movement_id).first()
+
+
+def list_moved_copies(movement_id: int) -> QuerySet[MovedCopy, Any]:
+    """The cards of one movement, with identical copies on the same route as one row."""
+    return (
+        MovedCopy.objects.filter(movement_id=movement_id)
+        .values(
+            "copy__card_id",
+            "copy__finish",
+            "copy__language",
+            "copy__condition",
+            "from_location_id",
+            "to_location_id",
+            name=F("copy__card__name"),
+            set_code=F("copy__card__set_code"),
+            collector_number=F("copy__card__collector_number"),
+            from_name=F("from_location__name"),
+            to_name=F("to_location__name"),
+        )
+        .annotate(quantity=Count("id"))
+        .order_by(
+            "name",
+            "set_code",
+            "collector_number",
+            "copy__card_id",
+            "copy__finish",
+            "copy__language",
+            "copy__condition",
+            "from_name",
+            "from_location_id",
+            # An undo can send identical copies from one location to several.
+            "to_name",
+            "to_location_id",
+        )
+    )
+
+
 def list_locations() -> list[LocationSummary]:
     locations = Location.objects.annotate(copies=Count("copy")).order_by("name")
     return [LocationSummary(*values) for values in locations.values_list("id", "name", "copies")]
@@ -277,6 +407,17 @@ def owned_sets() -> list[tuple[str, str]]:
 
 def all_locations() -> list[tuple[int, str]]:
     return list(Location.objects.values_list("id", "name").order_by("name"))
+
+
+def _moved_since(movement_id: int | OuterRef) -> Exists:
+    """For a line of the movement: its copy is in a later movement.
+
+    The undo and the history list both use it, so the button and the rule cannot disagree. A
+    higher ID is a later movement, for one copy: each is created while the copy is locked.
+    """
+    return Exists(
+        MovedCopy.objects.filter(copy_id=OuterRef("copy_id"), movement_id__gt=movement_id)
+    )
 
 
 def _clean_location_name(name: str) -> str:

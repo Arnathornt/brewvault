@@ -22,7 +22,8 @@ ManaBox is the first import format, not the only one: CSV exports from other app
   Colours match *exactly* (default), *including* or *at most* the ticked ones; colourless means no colour.
   Known difference: Scryfall matches each face of a two-faced card on its own, and brewvault merges the
   colours of both faces. Matching it needs colours stored per face.
-- Every movement is recorded. Any of them can be undone while its copies are still where it left them.
+- Every movement is recorded. One can be undone only while it is the last movement of all its copies. An undo
+  is a movement too, so undoing it is a redo.
 - Current price for every card. A manual command stores today's snapshot for owned cards; gaps are accepted.
 - Prices come from the English printing (in a spot check of four cards, other languages had none). USD and
   EUR, normal and foil. Etched prices exist only in USD.

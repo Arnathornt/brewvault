@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+
+{% block title %}History · brewvault{% endblock %}
+
+{% block content %}
+<h1>History</h1>
+
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+
+{% if rows %}
+<p>A movement can be undone while its copies have not moved again. Undoing an undo moves them back.</p>
+<table>
+  <caption>Movements, newest first</caption>
+  <thead>
+    <tr>
+      <th scope="col">Movement</th>
+      <th scope="col">Date (UTC)</th>
+      <th scope="col">What moved</th>
+      <th scope="col">Undo</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for movement, routes in rows %}
+    <tr>
+      <th scope="row"><a href="{% url 'collection:movement-detail' movement.pk %}">{{ movement.pk }}</a></th>
+      <td>{{ movement.created_at|date:"Y-m-d H:i" }}</td>
+      <td>
+        {% for route in routes %}<div>{{ route.copies }} cop{{ route.copies|pluralize:"y,ies" }}, {{ route.from_name }} → {{ route.to_name }}</div>{% endfor %}
+        {% if movement.undoes_id %}<div>Undoes <a href="{% url 'collection:movement-detail' movement.undoes_id %}">movement {{ movement.undoes_id }}</a></div>{% endif %}
+      </td>
+      <td>
+        {% if movement.can_undo %}
+        <form method="post" action="{% url 'collection:movement-undo' movement.pk %}">
+          {% csrf_token %}
+          <button type="submit" aria-label="Undo movement {{ movement.pk }}">Undo</button>
+        </form>
+        {% elif movement.undone %}
+        Undone
+        {% else %}
+        Copies moved since
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+{% if page.has_other_pages %}
+<nav aria-label="Pages">
+  {% if page.has_previous %}<a href="{% url 'collection:history' %}?page={{ page.previous_page_number }}">Previous</a>{% endif %}
+  <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+  {% if page.has_next %}<a href="{% url 'collection:history' %}?page={{ page.next_page_number }}">Next</a>{% endif %}
+</nav>
+{% endif %}
+{% else %}
+<p>No movements yet. <a href="{% url 'collection:copy-list' %}">Move some copies</a>.</p>
+{% endif %}
+{% endblock %}
