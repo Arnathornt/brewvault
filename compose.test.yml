@@ -1,0 +1,36 @@
+# Throwaway test database, kept in memory. It never holds real data.
+# Integration tests run inside compose, so no port has to be published.
+# The project name keeps this `db` service apart from the development one.
+name: brewvault-test
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: test
+      POSTGRES_PASSWORD: test
+      POSTGRES_DB: brewvault_test
+    tmpfs: [/var/lib/postgresql]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U test -d brewvault_test"]
+      interval: 2s
+      retries: 15
+
+  tests:
+    image: ghcr.io/astral-sh/uv:python3.14-bookworm-slim
+    working_dir: /app
+    # Read only, so the container cannot leave root-owned files in the working tree.
+    volumes: [".:/app:ro", "uv-cache:/root/.cache/uv"]
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_DB: brewvault_test
+      POSTGRES_USER: test
+      POSTGRES_PASSWORD: test
+      UV_PROJECT_ENVIRONMENT: /tmp/venv
+      PYTHONDONTWRITEBYTECODE: "1"
+    command: sh -c "uv sync --locked && uv run pytest -q -p no:cacheprovider tests/integration"
+    depends_on:
+      db: { condition: service_healthy }
+
+volumes:
+  uv-cache:
