@@ -395,7 +395,7 @@ def take_price_snapshot() -> SnapshotResult:
 
 def price_history(card_id: UUID) -> QuerySet[PriceSnapshot]:
     """The snapshots of one card, newest first."""
-    return PriceSnapshot.objects.none()  # not written yet
+    return PriceSnapshot.objects.filter(card_id=card_id).order_by("-day")
 
 
 def list_copies(conditions: list[Condition]) -> QuerySet[Copy, Any]:
