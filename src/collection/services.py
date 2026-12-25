@@ -1,9 +1,11 @@
 """Rules and transactions of the collection (ADR 0006)."""
 
+from collections import Counter
 from dataclasses import dataclass
 from uuid import UUID
 
 from django.db import connection, transaction
+from django.db.models import Count
 
 from catalog.services import missing_cards
 from collection.models import Copy, Import, Location
@@ -98,4 +100,18 @@ def _count_owned(rows: list[ImportRow]) -> int:
     Copies match on card, finish, language and condition, whatever their location. Each owned copy
     matches at most one copy of the file: with 1 owned and 4 in the file, the answer is 1.
     """
-    raise NotImplementedError
+    in_file: Counter[tuple[UUID, str, str, str]] = Counter()
+    for row in rows:
+        in_file[(row.scryfall_id, row.finish, row.language, row.condition)] += row.quantity
+
+    card_ids = [row.scryfall_id for row in rows]
+    groups = (
+        Copy.objects.filter(card_id__in=card_ids)
+        .values_list("card", "finish", "language", "condition")
+        .annotate(total=Count("id"))
+    )
+    owned = 0
+    for card_id, finish, language, condition, total in groups:
+        key = (card_id, finish, language, condition)
+        owned += min(in_file[key], total)
+    return owned
