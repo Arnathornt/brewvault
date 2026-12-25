@@ -41,15 +41,21 @@ class UnknownCards(Exception):
 
 
 class ConfirmationRequired(Exception):
-    def __init__(self, *, already_imported: bool, owned: int, total: int) -> None:
+    def __init__(self, *, imports_before: int, owned: int, total: int) -> None:
         super().__init__("The import needs confirmation")
-        self.already_imported = already_imported
+        self.imports_before = imports_before  # earlier imports of this same file
+        self.already_imported = imports_before > 0
         self.owned = owned  # copies of the file that match copies already in the collection
         self.total = total
 
 
 def import_copies(
-    rows: list[ImportRow], *, file_name: str, sha256: str, confirmed: bool = False
+    rows: list[ImportRow],
+    *,
+    file_name: str,
+    sha256: str,
+    confirmed: bool = False,
+    imports_before: int | None = None,
 ) -> ImportResult:
     """Add one copy per unit of every row, all or nothing. It never changes existing copies."""
     total = sum(row.quantity for row in rows)
@@ -62,13 +68,13 @@ def import_copies(
         if missing:
             raise UnknownCards([row for row in rows if row.scryfall_id in missing])
 
-        if not confirmed:
-            already_imported = Import.objects.filter(sha256=sha256).exists()
+        previous = Import.objects.filter(sha256=sha256).count()
+        # A confirmation is used up once the file is imported, so sending it twice adds it once.
+        used_up = imports_before is not None and imports_before != previous
+        if not confirmed or used_up:
             owned = _count_owned(rows)
-            if already_imported or owned >= total * _OVERLAP_WARNING:
-                raise ConfirmationRequired(
-                    already_imported=already_imported, owned=owned, total=total
-                )
+            if previous or owned >= total * _OVERLAP_WARNING:
+                raise ConfirmationRequired(imports_before=previous, owned=owned, total=total)
 
         names = list(dict.fromkeys(row.location for row in rows))
         locations = {

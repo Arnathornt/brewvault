@@ -10,6 +10,8 @@ from collection.services import ImportRow
 
 MAX_BYTES = 5 * 1024 * 1024
 MAX_COPIES = 100_000
+# The unique index of the location name rejects values of a few thousand bytes.
+MAX_NAME_LENGTH = 200
 
 _COLUMNS = (
     "Binder Name",
@@ -83,6 +85,8 @@ def _to_row(values: dict[str, str], line: int) -> ImportRow:
     for column in ("Binder Name", "Condition", "Language"):
         if not values[column].strip():
             raise fail(f"{column} is empty")
+    if len(values["Binder Name"]) > MAX_NAME_LENGTH:
+        raise fail(f"Binder Name is longer than {MAX_NAME_LENGTH} characters")
     # ManaBox lists can hold cards that are not owned.
     if values["Binder Type"] != "binder":
         raise fail(f"Binder Type is {values['Binder Type']!r}; only binders are imported")

@@ -2,6 +2,7 @@ import codecs
 from uuid import UUID
 
 import pytest
+
 from collection.manabox import MAX_BYTES, ManaBoxError, read_export
 from collection.services import ImportRow
 
@@ -99,6 +100,7 @@ def test_counts_the_copies_with_data_that_is_not_stored() -> None:
         (export(line(Language="")), "Line 2.*Language"),
         (export(line(Binder_Type="list")), "Line 2.*list"),
         (export(line(Binder_Name="Box\x001")), "Line 2"),
+        (export(line(Binder_Name="x" * 201)), "Line 2.*Binder Name"),
         (export(line(Name='"never closed')), "Line"),
     ],
 )

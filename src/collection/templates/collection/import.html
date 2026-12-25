@@ -39,6 +39,7 @@
     {% if warning.already_imported %}<li>This file was already imported.</li>{% endif %}
     {% if warning.owned %}<li>{{ warning.owned }} of the {{ warning.total }} copies in the file match copies you already own.</li>{% endif %}
   </ul>
+  <input type="hidden" name="imports_before" value="{{ warning.imports_before }}">
   <p>
     <input type="checkbox" id="confirm" name="confirm" value="{{ sha256 }}">
     <label for="confirm">Import anyway (choose the file again)</label>

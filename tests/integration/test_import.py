@@ -6,6 +6,11 @@ from unittest.mock import patch
 from uuid import UUID
 
 import pytest
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import IntegrityError, connection
+from django.test import Client
+
+from catalog.services import CardData, load_cards, missing_cards
 from collection.models import Copy, Import, Location
 from collection.services import (
     ConfirmationRequired,
@@ -14,11 +19,6 @@ from collection.services import (
     UnknownCards,
     import_copies,
 )
-from django.core.files.uploadedfile import SimpleUploadedFile
-from django.db import IntegrityError, connection
-from django.test import Client
-
-from catalog.services import CardData, load_cards, missing_cards
 
 pytestmark = pytest.mark.django_db
 
@@ -280,3 +280,19 @@ def test_the_page_rejects_a_post_without_a_csrf_token() -> None:
     response = client.post("/imports/new/", {"file": upload(1)})
 
     assert response.status_code == 403
+
+
+def test_a_confirmation_sent_twice_imports_once(client: Client, catalog: None) -> None:
+    client.post("/imports/new/", {"file": upload(1)})
+    warning = client.post("/imports/new/", {"file": upload(1)})
+    data = {
+        "confirm": warning.context["sha256"],
+        "imports_before": str(warning.context["warning"].imports_before),
+    }
+
+    first = client.post("/imports/new/", {"file": upload(1), **data})
+    second = client.post("/imports/new/", {"file": upload(1), **data})
+
+    assert (first.status_code, second.status_code) == (200, 422)
+    assert stored() == (4, 1, 2)
+    assert 'name="imports_before" value="2"' in second.content.decode()

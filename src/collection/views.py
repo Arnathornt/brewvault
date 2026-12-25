@@ -27,6 +27,7 @@ def import_new(request: HttpRequest) -> HttpResponse:
                     sha256=sha256,
                     # The confirmation names a file, so it cannot cover a different one.
                     confirmed=request.POST.get("confirm") == sha256,
+                    imports_before=_number(request.POST.get("imports_before")),
                 )
                 context["export"] = export
             except ManaBoxError as error:
@@ -42,3 +43,7 @@ def import_new(request: HttpRequest) -> HttpResponse:
         form = ImportForm()
     context["form"] = form
     return render(request, "collection/import.html", context, status=422 if form.errors else 200)
+
+
+def _number(value: str | None) -> int | None:
+    return int(value) if value and value.isascii() and value.isdigit() else None
