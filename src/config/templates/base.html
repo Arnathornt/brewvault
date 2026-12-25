@@ -8,9 +8,13 @@
 <body>
   <nav aria-label="Main">
     <a href="{% url 'collection:copy-list' %}">Copies</a>
+    <a href="{% url 'collection:location-list' %}">Locations</a>
     <a href="{% url 'collection:import-new' %}">Import</a>
   </nav>
   <main>
+    <div role="status">
+      {% for message in messages %}<p>{{ message }}</p>{% endfor %}
+    </div>
     {% block content %}{% endblock %}
   </main>
 </body>

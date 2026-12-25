@@ -5,7 +5,7 @@
 {% block content %}
 <h1>Copies</h1>
 
-<form method="get">
+<form method="get" action="{% url 'collection:copy-list' %}">
   {% for field in form %}
   <div>{{ field.as_field_group }}</div>
   {% endfor %}
@@ -13,12 +13,27 @@
   <a href="{% url 'collection:copy-list' %}">Clear filters</a>
 </form>
 
+{{ move_form.non_field_errors }}
+
 {% if page %}
 <p>{{ total }} cop{{ total|pluralize:"y,ies" }} found.</p>
+<form method="post" action="{% url 'collection:movement-new' %}{% querystring %}">
+{% csrf_token %}
+<fieldset>
+  <legend>Move the ticked rows</legend>
+  <div>{{ move_form.location.as_field_group }}</div>
+  <div>{{ move_form.new_location.as_field_group }}</div>
+  <button type="submit">Move</button>
+</fieldset>
 <table>
   <caption>Copies</caption>
   <thead>
     <tr>
+      <th scope="col">
+        Move
+        {# Shown by the script below: without JavaScript it would do nothing. #}
+        <input type="checkbox" id="select-all" aria-label="Select all rows on this page" hidden>
+      </th>
       <th scope="col">Name</th>
       <th scope="col">Set</th>
       <th scope="col">Number</th>
@@ -32,8 +47,9 @@
     </tr>
   </thead>
   <tbody>
-    {% for row in page %}
+    {% for row in rows %}
     <tr>
+      <td><input type="checkbox" name="row" value="{{ row.value }}" aria-label="Select {{ row.label }}"{% if row.ticked %} checked{% endif %}></td>
       <th scope="row">{{ row.name }}</th>
       <td>{{ row.set_code|upper }}</td>
       <td>{{ row.collector_number }}</td>
@@ -41,19 +57,31 @@
       <td>{{ row.language }}</td>
       <td>{{ row.condition }}</td>
       <td>{{ row.location_name }}</td>
-      <td>x{{ row.quantity }}</td>
+      <td>
+        x{{ row.quantity }}
+        <input type="number" name="{{ row.quantity_name }}" value="{{ row.chosen }}" min="1" max="{{ row.quantity }}" aria-label="Copies to move of {{ row.label }}">
+      </td>
       <td>{{ row.price_eur|default_if_none:"—" }}{% if row.price_is_old %} (old price){% endif %}</td>
       <td>{{ row.price_usd|default_if_none:"—" }}{% if row.price_is_old %} (old price){% endif %}</td>
     </tr>
     {% endfor %}
   </tbody>
 </table>
+</form>
+<script>
+  const selectAll = document.getElementById("select-all");
+  const rows = document.querySelectorAll('input[name="row"]');
+  selectAll.hidden = false;
+  selectAll.addEventListener("change", () => {
+    for (const row of rows) row.checked = selectAll.checked;
+  });
+</script>
 
 {% if page.has_other_pages %}
 <nav aria-label="Pages">
-  {% if page.has_previous %}<a href="{% querystring page=page.previous_page_number %}">Previous</a>{% endif %}
+  {% if page.has_previous %}<a href="{% url 'collection:copy-list' %}{% querystring page=page.previous_page_number %}">Previous</a>{% endif %}
   <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
-  {% if page.has_next %}<a href="{% querystring page=page.next_page_number %}">Next</a>{% endif %}
+  {% if page.has_next %}<a href="{% url 'collection:copy-list' %}{% querystring page=page.next_page_number %}">Next</a>{% endif %}
 </nav>
 {% endif %}
 {% elif not form.errors %}

@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+
+{% block title %}Rename {{ location.name }} · brewvault{% endblock %}
+
+{% block content %}
+<h1>Rename {{ location.name }}</h1>
+
+<p>An import finds locations by name: a later file that still says "{{ location.name }}" creates it again.</p>
+
+<form method="post" action="{% url 'collection:location-edit' location.pk %}" novalidate>
+  {% csrf_token %}
+  <div>{{ form.name.as_field_group }}</div>
+  <button type="submit">Rename</button>
+</form>
+{% endblock %}

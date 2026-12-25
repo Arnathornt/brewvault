@@ -3,6 +3,7 @@ from typing import Any
 
 from django import forms
 from django.core.files.uploadedfile import UploadedFile
+from django.utils.datastructures import MultiValueDict
 
 from collection.filters import (
     ColorMode,
@@ -15,7 +16,7 @@ from collection.filters import (
     SetIs,
     TypeHasWords,
 )
-from collection.manabox import MAX_BYTES
+from collection.manabox import MAX_BYTES, MAX_NAME_LENGTH
 from collection.services import all_locations, owned_sets
 
 _COLORLESS = "C"
@@ -51,6 +52,65 @@ class ImportForm(forms.Form):
         return file
 
 
+def _set_choices(form: forms.Form, field: str, empty: str, choices: list[tuple[Any, str]]) -> None:
+    choice_field = form.fields[field]
+    assert isinstance(choice_field, forms.ChoiceField)
+    choice_field.choices = [("", empty), *choices]
+
+
+class LocationForm(forms.Form):
+    name = forms.CharField(max_length=MAX_NAME_LENGTH)
+
+
+class MoveForm(forms.Form):
+    """Where the ticked rows of the copy list go.
+
+    The rows are not fields: each sends `row` with the IDs of its copies, such as "4,5,6", and
+    `quantity-4` with how many of them to move.
+    """
+
+    location = forms.ChoiceField(label="Move to", required=False)
+    new_location = forms.CharField(
+        label="Or to a new location", required=False, max_length=MAX_NAME_LENGTH
+    )
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        # The filter form of the same page also has a `location` field.
+        kwargs.setdefault("auto_id", "move_%s")
+        super().__init__(*args, **kwargs)
+        _set_choices(self, "location", "Choose a location", all_locations())
+
+    def clean(self) -> dict[str, Any]:
+        data = super().clean() or {}
+        assert isinstance(self.data, MultiValueDict)
+        copy_ids: list[int] = []
+        for row in self.data.getlist("row"):
+            ids = _copy_ids(row)
+            if not ids:
+                raise forms.ValidationError("The ticked rows are not valid. Reload the list.")
+            quantity = _positive(self.data.get(f"quantity-{ids[0]}", ""))
+            if quantity is None or quantity > len(ids):
+                raise forms.ValidationError(
+                    f"A ticked row has a wrong quantity: choose between 1 and {len(ids)}."
+                )
+            copy_ids.extend(ids[:quantity])
+        data["copy_ids"] = copy_ids
+        return data
+
+
+def _positive(value: str) -> int | None:
+    # The length is checked first: the IDs are bigint, and int() refuses very long numbers.
+    if value.isascii() and value.isdigit() and len(value) <= 18:
+        return int(value) or None
+    return None
+
+
+def _copy_ids(row: str) -> list[int]:
+    """The IDs in the value of a row, or nothing if any of them is not one."""
+    ids = [_positive(part) for part in row.split(",")]
+    return [] if None in ids else [copy_id for copy_id in ids if copy_id is not None]
+
+
 class FilterForm(forms.Form):
     """The filters of the collection list, as they appear in its URL."""
 
@@ -80,13 +140,8 @@ class FilterForm(forms.Form):
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         # Read when the form is built, not when the module is imported: they change with imports.
-        self._set_choices("set", "Any set", owned_sets())
-        self._set_choices("location", "Any location", all_locations())
-
-    def _set_choices(self, field: str, empty: str, choices: list[tuple[Any, str]]) -> None:
-        choice_field = self.fields[field]
-        assert isinstance(choice_field, forms.ChoiceField)
-        choice_field.choices = [("", empty), *choices]
+        _set_choices(self, "set", "Any set", owned_sets())
+        _set_choices(self, "location", "Any location", all_locations())
 
     def clean(self) -> dict[str, Any]:
         data = super().clean() or {}

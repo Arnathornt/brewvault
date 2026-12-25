@@ -8,6 +8,7 @@ DEBUG = os.environ.get("DJANGO_DEBUG", "true") == "true"
 
 # No auth, admin or sessions until login is decided (ADR 0008).
 INSTALLED_APPS = [
+    "django.contrib.messages",
     "django.contrib.postgres",
     "catalog",
     "collection",
@@ -17,6 +18,7 @@ MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
@@ -26,9 +28,12 @@ TEMPLATES = [
         "BACKEND": "django.template.backends.django.DjangoTemplates",
         "DIRS": [Path(__file__).parent / "templates"],
         "APP_DIRS": True,
+        "OPTIONS": {"context_processors": ["django.contrib.messages.context_processors.messages"]},
     }
 ]
 WSGI_APPLICATION = "config.wsgi.application"
+# Notices such as "3 copies moved" travel in a cookie, so they need no sessions (ADR 0008).
+MESSAGE_STORAGE = "django.contrib.messages.storage.cookie.CookieStorage"
 
 DATABASES = {
     "default": {
