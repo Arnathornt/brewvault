@@ -1,0 +1,185 @@
+import gzip
+import io
+import json
+from collections.abc import Iterator
+from decimal import Decimal
+from pathlib import Path
+from typing import Any
+from unittest.mock import patch
+from uuid import UUID
+
+import pytest
+
+from catalog.scryfall import ScryfallError, download_default_cards, read_cards
+
+ORACLE_ID = "00000000-0000-0000-0000-00000000000a"
+
+
+def raw_card(**overrides: Any) -> dict[str, Any]:
+    card: dict[str, Any] = {
+        "id": "00000000-0000-0000-0000-000000000001",
+        "oracle_id": ORACLE_ID,
+        "name": "Made-up Griffin",
+        "lang": "en",
+        "games": ["paper", "mtgo"],
+        "type_line": "Creature — Griffin",
+        "colors": ["W"],
+        "cmc": 3.0,
+        "rarity": "common",
+        "set": "tst",
+        "set_name": "Test Set",
+        "collector_number": "12a",
+        "prices": {
+            "usd": "0.10",
+            "usd_foil": "1.50",
+            "usd_etched": None,
+            "eur": "0.08",
+            "eur_foil": None,
+            "tix": "0.03",
+        },
+    }
+    card.update(overrides)
+    return card
+
+
+def write_bulk(path: Path, *cards: dict[str, Any]) -> Path:
+    with gzip.open(path, "wt", encoding="utf-8") as file:
+        for card in cards:
+            file.write(json.dumps(card) + "\n")
+    return path
+
+
+def test_reads_a_card(tmp_path: Path) -> None:
+    [card] = read_cards(write_bulk(tmp_path / "bulk.gz", raw_card()))
+
+    assert card.scryfall_id == UUID("00000000-0000-0000-0000-000000000001")
+    assert card.oracle_id == UUID(ORACLE_ID)
+    assert card.name == "Made-up Griffin"
+    assert card.type_line == "Creature — Griffin"
+    assert card.colors == ["W"]
+    assert card.mana_value == Decimal("3.0")
+    assert (card.set_code, card.set_name, card.collector_number) == ("tst", "Test Set", "12a")
+    assert card.price_usd == Decimal("0.10")
+    assert card.price_usd_foil == Decimal("1.50")
+    assert card.price_eur == Decimal("0.08")
+    assert card.price_usd_etched is None
+    assert card.price_eur_foil is None
+
+
+def test_takes_colours_and_type_from_the_faces(tmp_path: Path) -> None:
+    faces = [{"colors": ["W"]}, {"colors": ["B", "W"]}]
+    two_faced = raw_card(layout="transform", card_faces=faces)
+    del two_faced["colors"]
+
+    [card] = read_cards(write_bulk(tmp_path / "bulk.gz", two_faced))
+
+    assert card.colors == ["B", "W"]
+
+
+def test_reads_a_reversible_card_from_its_faces(tmp_path: Path) -> None:
+    face = {"oracle_id": ORACLE_ID, "cmc": 2.0, "colors": ["U"], "type_line": "Instant"}
+    reversible = raw_card(layout="reversible_card", card_faces=[face, face])
+    for field in ("oracle_id", "cmc", "colors", "type_line"):
+        del reversible[field]
+
+    [card] = read_cards(write_bulk(tmp_path / "bulk.gz", reversible))
+
+    assert card.oracle_id == UUID(ORACLE_ID)
+    assert card.mana_value == Decimal("2.0")
+    assert card.colors == ["U"]
+    assert card.type_line == "Instant // Instant"
+
+
+def test_joins_the_types_of_faces_that_differ(tmp_path: Path) -> None:
+    faces = [{"type_line": "Creature — Griffin"}, {"type_line": "Sorcery"}]
+    card_with_faces = raw_card(card_faces=faces)
+    del card_with_faces["type_line"]
+
+    [card] = read_cards(write_bulk(tmp_path / "bulk.gz", card_with_faces))
+
+    assert card.type_line == "Creature — Griffin // Sorcery"
+
+
+def test_skips_cards_that_do_not_exist_on_paper(tmp_path: Path) -> None:
+    digital = raw_card(games=["arena"])
+
+    assert list(read_cards(write_bulk(tmp_path / "bulk.gz", digital))) == []
+
+
+def test_fails_on_a_truncated_file(tmp_path: Path) -> None:
+    path = write_bulk(tmp_path / "bulk.gz", *[raw_card() for _ in range(50)])
+    path.write_bytes(path.read_bytes()[:-20])
+
+    with pytest.raises(ScryfallError):
+        list(read_cards(path))
+
+
+def test_fails_on_a_card_with_a_missing_field(tmp_path: Path) -> None:
+    broken = raw_card()
+    del broken["name"]
+
+    with pytest.raises(ScryfallError, match="line 2"):
+        list(read_cards(write_bulk(tmp_path / "bulk.gz", raw_card(), broken)))
+
+
+def test_fails_on_a_file_that_is_not_utf8(tmp_path: Path) -> None:
+    path = tmp_path / "bulk.gz"
+    path.write_bytes(gzip.compress(b"\xff\xfe\n"))
+
+    with pytest.raises(ScryfallError):
+        list(read_cards(path))
+
+
+@pytest.mark.parametrize(
+    "response",
+    [OSError("no network"), io.BytesIO(b"not json"), io.BytesIO(b"{}")],
+)
+def test_reports_a_download_that_cannot_start(tmp_path: Path, response: object) -> None:
+    with (
+        patch("catalog.scryfall.urlopen", side_effect=[response]),
+        pytest.raises(ScryfallError),
+    ):
+        download_default_cards(tmp_path / "bulk.gz")
+
+
+@pytest.fixture
+def scryfall_server() -> Iterator[Any]:
+    uri = "https://data.scryfall.io/default-cards/default-cards.jsonl.gz"
+    metadata = json.dumps({"jsonl_download_uri": uri}).encode()
+    responses = [io.BytesIO(metadata), io.BytesIO(b"file contents")]
+
+    with patch("catalog.scryfall.urlopen", side_effect=responses) as urlopen:
+        yield urlopen
+
+
+def test_downloads_the_file_identifying_itself(tmp_path: Path, scryfall_server: Any) -> None:
+    download_default_cards(tmp_path / "bulk.gz")
+
+    assert (tmp_path / "bulk.gz").read_bytes() == b"file contents"
+    requests = [call.args[0] for call in scryfall_server.call_args_list]
+    assert [request.full_url for request in requests] == [
+        "https://api.scryfall.com/bulk-data/default-cards",
+        "https://data.scryfall.io/default-cards/default-cards.jsonl.gz",
+    ]
+    for request in requests:
+        assert request.get_header("User-agent").startswith("brewvault/")
+        assert request.get_header("Accept")
+
+
+def test_refuses_a_download_address_that_is_not_https(tmp_path: Path) -> None:
+    metadata = json.dumps({"jsonl_download_uri": "file:///etc/hostname"}).encode()
+
+    with (
+        patch("catalog.scryfall.urlopen", side_effect=[io.BytesIO(metadata)]),
+        pytest.raises(ScryfallError),
+    ):
+        download_default_cards(tmp_path / "bulk.gz")
+
+
+@pytest.mark.parametrize("contents", [b"", gzip.compress(b"")])
+def test_fails_on_an_empty_file(tmp_path: Path, contents: bytes) -> None:
+    path = tmp_path / "bulk.gz"
+    path.write_bytes(contents)
+
+    with pytest.raises(ScryfallError, match="empty"):
+        list(read_cards(path))

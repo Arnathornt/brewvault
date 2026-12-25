@@ -51,3 +51,10 @@ root_packages = ["catalog", "collection", "config"]
 name = "Dependencies go config > collection > catalog (ADR 0001)"
 type = "layers"
 layers = ["config", "collection", "catalog"]
+
+[[tool.importlinter.contracts]]
+name = "Only the public interface of catalog is used from outside (ADR 0001)"
+type = "protected"
+# ADR 0001 lets the card filter query join catalog.models: add it to ignored_imports when it exists.
+protected_modules = ["catalog.models", "catalog.scryfall"]
+allowed_importers = ["catalog"]

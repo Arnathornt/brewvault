@@ -3,7 +3,8 @@
 A self-hosted manager for a Magic: The Gathering card collection that will grow into a deck lab.
 *Vault* is the collection; *brew* is a deck of your own.
 
-**Status:** project skeleton in place, no features yet. Phase F1a is next.
+**Status:** phase F1a in progress. The card catalog and its current prices can be loaded; there are no
+screens yet.
 
 This is also a learning project focused on backend engineering: PostgreSQL first, then background jobs,
 observability and Kubernetes. Every structural decision is recorded as an ADR.
@@ -34,9 +35,11 @@ A modular monolith with two modules, `catalog` and `collection`.
 You need [uv](https://docs.astral.sh/uv/) and Docker.
 
 ```sh
-make db-up   # development database on 127.0.0.1:5432
-make run     # http://127.0.0.1:8000/health/
-make check   # lint, types, module boundaries and tests
+make db-up            # development database on 127.0.0.1:5432
+make migrate          # create or update its tables
+make refresh-catalog  # download the cards and prices from Scryfall (about 56 MB)
+make run              # http://127.0.0.1:8000/health/
+make check            # lint, types, module boundaries and tests
 ```
 
 The defaults are for local use only. Do not expose this to a network.
