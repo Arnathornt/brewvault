@@ -1,0 +1,95 @@
+"""Adapter for Scryfall's bulk data. Everything specific to their format stays here."""
+
+import gzip
+import json
+import shutil
+import zlib
+from collections.abc import Iterator
+from decimal import Decimal
+from http.client import HTTPException, HTTPResponse
+from importlib.metadata import version
+from pathlib import Path
+from typing import Any
+from urllib.request import Request, urlopen
+from uuid import UUID
+
+from catalog.services import CardData
+
+_BULK_URL = "https://api.scryfall.com/bulk-data/default-cards"
+_TIMEOUT_SECONDS = 60
+
+
+class ScryfallError(Exception):
+    """The bulk file could not be downloaded or read."""
+
+
+def download_default_cards(destination: Path) -> None:
+    try:
+        with _open(_BULK_URL, "application/json") as response:
+            uri = str(json.load(response)["jsonl_download_uri"])
+        # urlopen also reads file:// addresses.
+        if not uri.startswith("https://"):
+            raise ScryfallError(f"Unexpected download address: {uri}")
+        with _open(uri, "*/*") as response, destination.open("wb") as file:
+            shutil.copyfileobj(response, file)
+    except (OSError, HTTPException, KeyError, ValueError) as error:
+        raise ScryfallError(f"Could not download the bulk file: {error!r}") from error
+
+
+def read_cards(path: Path) -> Iterator[CardData]:
+    """Yield the paper cards of a gzipped JSON Lines file, one at a time."""
+    try:
+        with gzip.open(path, "rt", encoding="utf-8") as lines:
+            for number, line in enumerate(lines, start=1):
+                try:
+                    raw = json.loads(line, parse_float=Decimal)
+                    card = _to_card(raw) if "paper" in raw["games"] else None
+                except (KeyError, IndexError, TypeError, ValueError, ArithmeticError) as error:
+                    raise ScryfallError(f"Invalid card on line {number}: {error!r}") from error
+                if card:
+                    yield card
+    except (OSError, EOFError, zlib.error) as error:
+        raise ScryfallError(f"Could not read the bulk file: {error!r}") from error
+
+
+def _open(url: str, accept: str) -> HTTPResponse:
+    headers = {"User-Agent": f"brewvault/{version('brewvault')}", "Accept": accept}
+    response: HTTPResponse = urlopen(Request(url, headers=headers), timeout=_TIMEOUT_SECONDS)
+    return response
+
+
+def _to_card(raw: dict[str, Any]) -> CardData:
+    # Cards with several faces may carry some fields only on the faces.
+    # Reversible cards have no oracle ID or mana value of their own.
+    gameplay = raw if "oracle_id" in raw else raw["card_faces"][0]
+    if "type_line" in raw:
+        type_line = raw["type_line"]
+    else:
+        type_line = " // ".join(face["type_line"] for face in raw["card_faces"])
+    if "colors" in raw:
+        colors = raw["colors"]
+    else:
+        colors = sorted({color for face in raw["card_faces"] for color in face.get("colors", [])})
+    prices = raw["prices"]
+
+    def price(key: str) -> Decimal | None:
+        return None if prices.get(key) is None else Decimal(prices[key])
+
+    return CardData(
+        scryfall_id=UUID(raw["id"]),
+        oracle_id=UUID(gameplay["oracle_id"]),
+        name=raw["name"],
+        lang=raw["lang"],
+        type_line=type_line,
+        colors=colors,
+        mana_value=Decimal(gameplay["cmc"]),
+        rarity=raw["rarity"],
+        set_code=raw["set"],
+        set_name=raw["set_name"],
+        collector_number=raw["collector_number"],
+        price_usd=price("usd"),
+        price_usd_foil=price("usd_foil"),
+        price_usd_etched=price("usd_etched"),
+        price_eur=price("eur"),
+        price_eur_foil=price("eur_foil"),
+    )
