@@ -4,7 +4,8 @@ A self-hosted manager for a Magic: The Gathering card collection that will grow 
 *Vault* is the collection; *brew* is a deck of your own.
 
 **Status:** phase F1a in progress. The card catalog and its current prices can be loaded, a ManaBox export
-can be imported from the browser, and the copies can be listed and filtered.
+can be imported from the browser, and the copies can be listed, filtered and moved between locations. Moves are
+recorded; their history and undo are not there yet.
 
 This is also a learning project focused on backend engineering: PostgreSQL first, then background jobs,
 observability and Kubernetes. Every structural decision is recorded as an ADR.
@@ -57,6 +58,10 @@ ones, run `make refresh-catalog` (about 56 MB from Scryfall).
 
 To import your collection, export it as CSV from ManaBox and upload it at `/imports/new/`. Importing only adds
 copies, so later exports should contain only the new cards.
+
+To move cards, filter the list at `/copies/`, tick the rows, choose how many of each and the destination.
+Locations are created and renamed at `/locations/`. An import finds them by name, so a file that still uses an
+old name creates that location again.
 
 The defaults are for local use only. Do not expose this to a network.
 
