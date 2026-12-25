@@ -6,7 +6,7 @@ from typing import Any
 from uuid import UUID
 
 from django.db import connection, transaction
-from django.db.models import BooleanField, Case, Count, ExpressionWrapper, F, Q, QuerySet, When
+from django.db.models import BooleanField, Case, Count, ExpressionWrapper, F, Max, Q, QuerySet, When
 
 from catalog.services import missing_cards
 from collection.filters import Condition, to_q
@@ -163,8 +163,9 @@ def count_copies(conditions: list[Condition]) -> int:
 
 def owned_sets() -> list[tuple[str, str]]:
     """Code and name of every set with at least one owned copy, ordered by name."""
-    sets = Copy.objects.values_list("card__set_code", "card__set_name").distinct()
-    return list(sets.order_by("card__set_name", "card__set_code"))
+    # One name per code: a card that is missing from the catalog can keep an old name (ADR 0016).
+    sets = Copy.objects.values_list("card__set_code").annotate(name=Max("card__set_name"))
+    return list(sets.order_by("name", "card__set_code"))
 
 
 def all_locations() -> list[tuple[int, str]]:

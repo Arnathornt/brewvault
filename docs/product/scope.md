@@ -20,6 +20,8 @@ ManaBox is the first import format, not the only one: CSV exports from other app
 - Unlimited locations. Moving means: filter, select several copies, choose the destination.
 - Filters behave like [Scryfall's advanced search](https://scryfall.com/advanced) where both have the filter.
   Colours match *exactly* (default), *including* or *at most* the ticked ones; colourless means no colour.
+  Known difference: Scryfall matches each face of a two-faced card on its own, and brewvault merges the
+  colours of both faces. Matching it needs colours stored per face.
 - Every movement is recorded. Any of them can be undone while its copies are still where it left them.
 - Current price for every card. A manual command stores today's snapshot for owned cards; gaps are accepted.
 - Prices come from the English printing (in a spot check of four cards, other languages had none). USD and

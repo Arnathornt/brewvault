@@ -32,6 +32,8 @@ _COLOR_MODES = [
     (ColorMode.INCLUDING.value, "Including these colours"),
     (ColorMode.AT_MOST.value, "At most these colours"),
 ]
+# They separate the parts of a type line and are not words of it.
+_TYPE_SEPARATORS = {"—", "-", "//"}
 _RARITIES = ["common", "uncommon", "rare", "mythic", "special", "bonus"]
 
 
@@ -112,8 +114,9 @@ class FilterForm(forms.Form):
                     ColorMode(data["color_mode"] or ColorMode.EXACT),
                 )
             )
-        if data["type"]:
-            conditions.append(TypeHasWords(tuple(data["type"].split())))
+        words = tuple(word for word in data["type"].split() if word not in _TYPE_SEPARATORS)
+        if words:
+            conditions.append(TypeHasWords(words))
         if data["rarity"]:
             conditions.append(RarityIn(tuple(data["rarity"])))
         if data["set"]:

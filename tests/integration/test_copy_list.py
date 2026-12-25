@@ -353,6 +353,7 @@ def test_a_pasted_type_line_can_be_searched(client: Client, collection: None, te
         "Blue Wizard",
         "Azorius Mage",
         "Bant Angel",
+        "Pirate Captain",
     }
 
 
