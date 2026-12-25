@@ -54,10 +54,13 @@ the same object.
 No other app has been chosen or its format studied. What we keep in mind until then:
 
 - Each format has its own reader, which turns a file into the same rows (`ImportRow`). The import rules work on
-  those rows, so they do not change with the format. `collection/manabox.py` is the only reader today.
+  those rows, so they stay the same once every row has a Scryfall ID. `collection/manabox.py` is the only reader
+  today.
 - ManaBox gives a Scryfall ID per row. A format without it needs another way to find the card, and a way to
-  handle rows that match no card or several.
-- Finish, condition, language and location may be named differently or be missing.
+  handle rows that match no card or several. Where that happens is not designed, and may change the import rules
+  and page.
+- Finish, condition, language and location may be named differently or be missing. Every reader must translate
+  to the values already stored, which today are ManaBox's: the overlap warning compares them exactly.
 - An import does not record which format it came from. Adding that comes with the second format.
 
 ## External data
