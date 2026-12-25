@@ -112,3 +112,9 @@ def test_rejects_an_invalid_file(content: bytes, message: str) -> None:
 def test_rejects_a_file_that_is_too_large() -> None:
     with pytest.raises(ManaBoxError, match="5 MB"):
         read_export(b"x" * (MAX_BYTES + 1))
+
+
+def test_the_location_name_is_trimmed() -> None:
+    result = read_export(export(line(Binder_Name="  Deck ")))
+
+    assert result.rows[0].location == "Deck"

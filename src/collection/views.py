@@ -1,19 +1,28 @@
 import hashlib
 from typing import Any
 
+from django.contrib import messages
 from django.core.paginator import Paginator
-from django.http import HttpRequest, HttpResponse
-from django.shortcuts import render
-from django.views.decorators.http import require_GET, require_http_methods
+from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect
+from django.shortcuts import redirect, render
+from django.urls import reverse
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
-from collection.forms import FilterForm, ImportForm
+from collection.forms import FilterForm, ImportForm, LocationForm, MoveForm
 from collection.manabox import ManaBoxError, read_export
 from collection.services import (
     ConfirmationRequired,
+    LocationNameError,
+    MoveError,
     UnknownCards,
     count_copies,
+    create_location,
+    find_location,
     import_copies,
     list_copies,
+    list_locations,
+    move_copies,
+    rename_location,
 )
 
 _ROWS_PER_PAGE = 100
@@ -21,15 +30,104 @@ _ROWS_PER_PAGE = 100
 
 @require_GET
 def copy_list(request: HttpRequest) -> HttpResponse:
+    return _render_copy_list(request, MoveForm())
+
+
+@require_POST
+def movement_new(request: HttpRequest) -> HttpResponse:
+    """Move the ticked copies and go back to the list, with the filters that are in the URL."""
+    form = MoveForm(request.POST)
+    if form.is_valid():
+        location = form.cleaned_data["location"]
+        try:
+            result = move_copies(
+                form.cleaned_data["copy_ids"],
+                location_id=int(location) if location else None,
+                new_location=form.cleaned_data["new_location"],
+                expected_origins=form.cleaned_data["origins"],
+            )
+        except MoveError as error:
+            form.add_error(None, str(error))
+        else:
+            copies = "copy" if result.moved == 1 else "copies"
+            messages.success(request, f"{result.moved} {copies} moved to {result.location_name}.")
+            query = request.GET.urlencode()
+            url = reverse("collection:copy-list")
+            return HttpResponseRedirect(f"{url}?{query}" if query else url)
+    return _render_copy_list(request, form)
+
+
+def _render_copy_list(request: HttpRequest, move_form: MoveForm) -> HttpResponse:
     form = FilterForm(request.GET)
-    context: dict[str, Any] = {"form": form}
+    context: dict[str, Any] = {"form": form, "move_form": move_form}
     if form.is_valid():
         conditions = form.conditions()
         paginator = Paginator(list_copies(conditions), _ROWS_PER_PAGE)
-        context["page"] = paginator.get_page(request.GET.get("page"))
+        page = paginator.get_page(request.GET.get("page"))
+        context["page"] = page
+        context["rows"] = [_move_fields(request, dict(row)) for row in page]
         context["total"] = count_copies(conditions)
         context["filtered"] = bool(conditions)
-    return render(request, "collection/copy_list.html", context, status=422 if form.errors else 200)
+    status = 422 if form.errors or move_form.errors else 200
+    return render(request, "collection/copy_list.html", context, status=status)
+
+
+def _move_fields(request: HttpRequest, row: dict[str, Any]) -> dict[str, Any]:
+    """Add what the move form needs, keeping what was ticked and typed."""
+    value = ",".join(str(copy_id) for copy_id in row["copy_ids"])
+    quantity_name = f"quantity-{row['copy_ids'][0]}"
+    from_name = f"from-{row['copy_ids'][0]}"
+    # A row whose copies have changed location since it was ticked is not ticked again.
+    listed_in = request.POST.get(from_name, str(row["location_id"]))
+    return row | {
+        "value": value,
+        "from_name": from_name,
+        "ticked": value in request.POST.getlist("row") and listed_in == str(row["location_id"]),
+        "quantity_name": quantity_name,
+        "chosen": request.POST.get(quantity_name, row["quantity"]),
+        "label": (
+            f"{row['name']}, {row['set_code'].upper()} {row['collector_number']}, "
+            f"{row['finish']}, {row['language']}, {row['condition']}, in {row['location_name']}"
+        ),
+    }
+
+
+@require_http_methods(["GET", "POST"])
+def location_list(request: HttpRequest) -> HttpResponse:
+    form = LocationForm(request.POST if request.method == "POST" else None)
+    if form.is_valid():
+        try:
+            location = create_location(form.cleaned_data["name"])
+        except LocationNameError as error:
+            form.add_error("name", str(error))
+        else:
+            messages.success(request, f"Location {location.name} created.")
+            return redirect("collection:location-list")
+    context = {"form": form, "locations": list_locations()}
+    status = 422 if form.errors else 200
+    return render(request, "collection/location_list.html", context, status=status)
+
+
+@require_http_methods(["GET", "POST"])
+def location_edit(request: HttpRequest, location_id: int) -> HttpResponse:
+    location = find_location(location_id)
+    if location is None:
+        raise Http404("There is no such location")
+    form = LocationForm(
+        request.POST if request.method == "POST" else None, initial={"name": location.name}
+    )
+    if form.is_valid():
+        name = form.cleaned_data["name"]
+        try:
+            rename_location(location.pk, name)
+        except LocationNameError as error:
+            form.add_error("name", str(error))
+        else:
+            messages.success(request, f"{location.name} renamed to {name}.")
+            return redirect("collection:location-list")
+    context = {"form": form, "location": location}
+    status = 422 if form.errors else 200
+    return render(request, "collection/location_edit.html", context, status=status)
 
 
 @require_http_methods(["GET", "POST"])

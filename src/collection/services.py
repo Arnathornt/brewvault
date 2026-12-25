@@ -1,16 +1,18 @@
 """Rules and transactions of the collection (ADR 0006)."""
 
 from collections import Counter
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
 
+from django.contrib.postgres.aggregates import ArrayAgg
 from django.db import connection, transaction
 from django.db.models import BooleanField, Case, Count, ExpressionWrapper, F, Max, Q, QuerySet, When
 
 from catalog.services import missing_cards
 from collection.filters import Condition, to_q
-from collection.models import Copy, Finish, Import, Location
+from collection.models import Copy, Finish, Import, Location, MovedCopy, Movement
 
 # The import asks for confirmation when this share of the file is already owned (ADR 0011).
 _OVERLAP_WARNING = 0.5
@@ -34,6 +36,27 @@ class ImportRow:
 class ImportResult:
     copies: int
     new_locations: list[str]
+
+
+@dataclass(frozen=True)
+class MoveResult:
+    moved: int
+    location_name: str
+
+
+@dataclass(frozen=True)
+class LocationSummary:
+    id: int
+    name: str
+    copies: int
+
+
+class MoveError(Exception):
+    """The move cannot be made. The message is shown to the user."""
+
+
+class LocationNameError(Exception):
+    """The name cannot be given to a location. The message is shown to the user."""
 
 
 class UnknownCards(Exception):
@@ -110,6 +133,88 @@ def import_copies(
     return ImportResult(copies=total, new_locations=new_names)
 
 
+def move_copies(
+    copy_ids: Iterable[int],
+    *,
+    location_id: int | None = None,
+    new_location: str = "",
+    expected_origins: Mapping[int, int] | None = None,
+) -> MoveResult:
+    """Move copies to one location and record the movement (ADR 0017), all or nothing.
+
+    The destination is an existing location or a name, which is created if it is not in use.
+    Copies that are already there are left out of the movement. `expected_origins` says where
+    the user saw each copy: if one to be moved is somewhere else by now, nothing moves.
+    """
+    ids = set(copy_ids)
+    new_location = new_location.strip()
+    if not ids:
+        raise MoveError("No copies are selected.")
+    if (location_id is None) == (not new_location):
+        raise MoveError("Choose one destination: an existing location or a new name.")
+
+    with transaction.atomic():
+        # Locked until the end, so the origins recorded are the ones replaced. Locking in ID
+        # order keeps two moves of the same copies from waiting for each other for ever.
+        copies = list(Copy.objects.select_for_update().filter(pk__in=ids).order_by("pk"))
+        if len(copies) != len(ids):
+            raise MoveError("Some of the copies no longer exist. Nothing was moved.")
+
+        if location_id is None:
+            destination, _ = Location.objects.get_or_create(name=new_location)
+        else:
+            found = Location.objects.filter(pk=location_id).first()
+            if found is None:
+                raise MoveError("That location does not exist.")
+            destination = found
+
+        moving = [copy for copy in copies if copy.location_id != destination.pk]
+        if not moving:
+            raise MoveError(f"The selected copies are already in {destination.name}.")
+        expected = expected_origins or {}
+        if any(expected.get(copy.pk, copy.location_id) != copy.location_id for copy in moving):
+            raise MoveError(
+                "Some copies are no longer where the list showed them. Nothing was moved."
+            )
+
+        movement = Movement.objects.create()
+        MovedCopy.objects.bulk_create(
+            MovedCopy(
+                movement=movement,
+                copy=copy,
+                from_location_id=copy.location_id,
+                to_location=destination,
+            )
+            for copy in moving
+        )
+        Copy.objects.filter(pk__in=[copy.pk for copy in moving]).update(location=destination)
+    return MoveResult(moved=len(moving), location_name=destination.name)
+
+
+def list_locations() -> list[LocationSummary]:
+    locations = Location.objects.annotate(copies=Count("copy")).order_by("name")
+    return [LocationSummary(*values) for values in locations.values_list("id", "name", "copies")]
+
+
+def find_location(location_id: int) -> Location | None:
+    return Location.objects.filter(pk=location_id).first()
+
+
+def create_location(name: str) -> Location:
+    name = _clean_location_name(name)
+    location, created = Location.objects.get_or_create(name=name)
+    if not created:
+        raise _name_in_use(name)
+    return location
+
+
+def rename_location(location_id: int, name: str) -> None:
+    name = _clean_location_name(name)
+    if Location.objects.exclude(pk=location_id).filter(name=name).exists():
+        raise _name_in_use(name)
+    Location.objects.filter(pk=location_id).update(name=name)
+
+
 def list_copies(conditions: list[Condition]) -> QuerySet[Copy, Any]:
     """The copies that match every condition, with identical ones in a location as one row."""
     return (
@@ -128,6 +233,8 @@ def list_copies(conditions: list[Condition]) -> QuerySet[Copy, Any]:
         )
         .annotate(
             quantity=Count("id"),
+            # A move names the copies, so sending it twice cannot move more of them.
+            copy_ids=ArrayAgg("id", order_by="id"),
             # Each finish has its own price, and there is no EUR price for etched (ADR 0010).
             price_eur=Case(
                 When(finish=Finish.NORMAL, then=F("card__price_eur")),
@@ -170,6 +277,17 @@ def owned_sets() -> list[tuple[str, str]]:
 
 def all_locations() -> list[tuple[int, str]]:
     return list(Location.objects.values_list("id", "name").order_by("name"))
+
+
+def _clean_location_name(name: str) -> str:
+    name = name.strip()
+    if not name:
+        raise LocationNameError("A location needs a name.")
+    return name
+
+
+def _name_in_use(name: str) -> LocationNameError:
+    return LocationNameError(f"There is already a location called {name}.")
 
 
 def _matching(conditions: list[Condition]) -> QuerySet[Copy]:
