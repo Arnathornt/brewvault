@@ -34,13 +34,26 @@ A modular monolith with two modules, `catalog` and `collection`.
 
 You need [uv](https://docs.astral.sh/uv/) and Docker.
 
+The whole application, from its own image:
+
 ```sh
-make db-up            # development database on 127.0.0.1:5432
+make up               # database and application, http://127.0.0.1:8000/imports/new/
+make sample           # made-up cards; then upload tests/fixtures/sample-manabox.csv
+make down             # stop, and DELETE the data
+```
+
+While writing code, run only the database in Docker, so changes reload at once:
+
+```sh
+make db-up            # database on 127.0.0.1:5432
 make migrate          # create or update its tables
-make refresh-catalog  # download the cards and prices from Scryfall (about 56 MB)
 make run              # http://127.0.0.1:8000/imports/new/
 make check            # lint, types, module boundaries and tests
 ```
+
+Both use port 8000, so run one at a time. The data of this Local environment is not kept
+([ADR 0014](docs/adr/0014-local-develop-production.md)). For real cards and prices instead of the made-up
+ones, run `make refresh-catalog` (about 56 MB from Scryfall).
 
 To import your collection, export it as CSV from ManaBox and upload it at `/imports/new/`. Importing only adds
 copies, so later exports should contain only the new cards.

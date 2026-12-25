@@ -1,5 +1,5 @@
 # `make check` defines "green", locally and in CI.
-.PHONY: check lint types imports migrations migrate refresh-catalog audit test-unit test-integration test-db-down db-up db-down run
+.PHONY: check lint types imports migrations migrate refresh-catalog audit test-unit test-integration test-db-down db-up up down sample run
 
 check:  ## everything that must pass before a pull request
 	$(MAKE) -j4 --output-sync=target lint types imports migrations test-unit
@@ -30,11 +30,18 @@ test-integration:  ## against a real PostgreSQL in Docker
 test-db-down:
 	docker compose -f compose.test.yml down -v
 
-db-up:  ## development database
+db-up:  ## only the Local database, for `make run`; stops the application and keeps the data
+	docker compose stop app
 	docker compose up -d --wait db
 
-db-down:  ## stops it and keeps the data
-	docker compose down
+up:  ## the whole Local stack, with the application built into its image
+	docker compose up -d --build --wait
+
+down:  ## stops the Local stack and DELETES its data
+	docker compose down -v
+
+sample:  ## made-up cards, to import tests/fixtures/sample-manabox.csv
+	uv run python manage.py load_sample_catalog
 
 migrate:
 	uv run python manage.py migrate

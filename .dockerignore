@@ -1,0 +1,10 @@
+# Nothing enters the image unless it is listed, so a real export or .env cannot.
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!manage.py
+!src
+**/__pycache__
+**/.env*
+**/*.csv

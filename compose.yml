@@ -1,4 +1,5 @@
-# Development database. The credentials are for local use only.
+# The Local stack (ADR 0014). Its data is not kept: `make down` deletes it.
+# The credentials are for local use only.
 name: brewvault
 
 services:
@@ -14,6 +15,26 @@ services:
       test: ["CMD-SHELL", "pg_isready -U brewvault -d brewvault"]
       interval: 2s
       retries: 15
+
+  app:
+    build: .
+    init: true  # passes stop signals to the server, so it stops at once
+    command: >-
+      sh -c "python manage.py migrate --noinput
+      && exec python manage.py runserver 0.0.0.0:8000 --noreload"
+    environment:
+      POSTGRES_HOST: db
+    ports: ["127.0.0.1:8000:8000"]
+    depends_on:
+      db: { condition: service_healthy }
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/', timeout=2)"
+      interval: 2s
+      retries: 30
 
 volumes:
   pgdata:
