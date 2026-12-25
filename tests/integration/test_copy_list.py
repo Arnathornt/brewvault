@@ -1,11 +1,15 @@
 """The collection list and its filters: the query object and the page at /copies/."""
 
 from collections.abc import Sequence
+from dataclasses import replace
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
 import pytest
+from django.test import Client
+
+from catalog.services import CardData, load_cards
 from collection.filters import (
     ColorMode,
     ColorsMatch,
@@ -17,9 +21,6 @@ from collection.filters import (
     SetIs,
     TypeHasWords,
 )
-from django.test import Client
-
-from catalog.services import CardData, load_cards
 from collection.models import Copy, Location
 from collection.services import count_copies, list_copies
 
@@ -343,3 +344,26 @@ def test_pages_hold_100_rows_and_their_links_keep_the_filters(client: Client) ->
 
 def test_the_page_only_reads(client: Client) -> None:
     assert client.post("/copies/").status_code == 405
+
+
+@pytest.mark.parametrize("text", ["Creature — Human", "creature // human"])
+def test_a_pasted_type_line_can_be_searched(client: Client, collection: None, text: str) -> None:
+    assert get(client, type=text)[2] == {
+        "White Knight",
+        "Blue Wizard",
+        "Azorius Mage",
+        "Bant Angel",
+    }
+
+
+def test_a_renamed_set_is_offered_once(client: Client) -> None:
+    renamed = card(2, "Blue Wizard")
+    load_cards([card(1, "White Knight"), renamed])
+    add(1)
+    add(2)
+    # The first card goes missing and keeps the old name; the other one gets the new name.
+    load_cards([replace(renamed, set_name="New Name")])
+
+    body = client.get("/copies/").content.decode()
+
+    assert body.count('value="aaa"') == 1
