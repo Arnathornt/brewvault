@@ -25,6 +25,8 @@ ManaBox is the first import format, not the only one: CSV exports from other app
 - Every movement is recorded. One can be undone only while it is the last movement of all its copies. An undo
   is a movement too, so undoing it is a redo.
 - Current price for every card. A manual command stores today's snapshot for owned cards; gaps are accepted.
+  It refuses if the catalog was loaded more than 24 hours before.
+- A card page shows its current prices, the copies owned and a table of its price history. Charts are F2.
 - Prices come from the English printing (in a spot check of four cards, other languages had none). USD and
   EUR, normal and foil. Etched prices exist only in USD.
 - Runs locally, used from a desktop browser. One user, no login.
@@ -39,7 +41,7 @@ app warns and asks what to do.
 
 | Phase | Contents |
 |---|---|
-| F1a Organise | Import, locations, bulk move, history and undo, current price and snapshot. Filters: name, colour, type and subtype, rarity, set, mana value, location |
+| F1a Organise | Import, locations, bulk move, history and undo, current price and snapshot, card page with price history. Filters: name, colour, type and subtype, rarity, set, mana value, location |
 | F1b Complete | Manual add and edit, price range, commander colour and rules text filters, oracle tags, importing a single box from a CSV, drag and drop |
 | F2 Production | Develop and Production environments, real import, daily ingestion, price charts, alerts |
 | F3a Decks / F3b Consistency | Theoretical and active decks / Monte Carlo simulation |
