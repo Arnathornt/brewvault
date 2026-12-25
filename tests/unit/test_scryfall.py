@@ -3,8 +3,11 @@ import io
 import json
 from collections.abc import Iterator
 from decimal import Decimal
+from http.client import HTTPResponse
 from pathlib import Path
-from typing import Any
+from socket import socket
+from types import SimpleNamespace
+from typing import Any, cast
 from unittest.mock import patch
 from uuid import UUID
 
@@ -174,6 +177,57 @@ def test_refuses_a_download_address_that_is_not_https(tmp_path: Path) -> None:
         pytest.raises(ScryfallError),
     ):
         download_default_cards(tmp_path / "bulk.gz")
+
+
+def reply(status: str, body: bytes = b"", location: str | None = None) -> Any:
+    head = f"HTTP/1.1 {status}\r\nContent-Length: {len(body)}\r\n"
+    if location:
+        head += f"Location: {location}\r\n"
+    raw = head.encode() + b"\r\n" + body
+    response = HTTPResponse(cast(socket, SimpleNamespace(makefile=lambda mode: io.BytesIO(raw))))
+    response.begin()
+    # urllib reads the reason from here.
+    response.msg = response.reason  # type: ignore[assignment]
+    return response
+
+
+METADATA = json.dumps({"jsonl_download_uri": "https://data.scryfall.io/cards.gz"}).encode()
+
+
+# These fake the connection, not urlopen, so urllib's own redirect handling runs.
+@pytest.mark.parametrize("scheme", ["http", "ftp"])
+@pytest.mark.parametrize("request_redirected", ["list", "file"])
+def test_refuses_a_redirect_that_is_not_https(
+    tmp_path: Path, scheme: str, request_redirected: str
+) -> None:
+    before = [] if request_redirected == "list" else [reply("200 OK", METADATA)]
+    redirect = reply("302 Found", location=f"{scheme}://data.scryfall.io/elsewhere")
+
+    with (
+        patch("urllib.request.HTTPSHandler.https_open", side_effect=[*before, redirect]),
+        patch("urllib.request.HTTPHandler.http_open") as http_open,
+        patch("urllib.request.FTPHandler.ftp_open") as ftp_open,
+        pytest.raises(ScryfallError, match="redirect"),
+    ):
+        download_default_cards(tmp_path / "bulk.gz")
+
+    http_open.assert_not_called()
+    ftp_open.assert_not_called()
+
+
+def test_follows_a_redirect_to_https(tmp_path: Path) -> None:
+    responses = [
+        reply("302 Found", location="https://api.scryfall.com/moved"),
+        reply("200 OK", METADATA),
+        reply("302 Found", location="/cards-today.gz"),
+        reply("200 OK", b"file contents"),
+    ]
+
+    with patch("urllib.request.HTTPSHandler.https_open", side_effect=responses) as https_open:
+        download_default_cards(tmp_path / "bulk.gz")
+
+    assert (tmp_path / "bulk.gz").read_bytes() == b"file contents"
+    assert https_open.call_args.args[0].full_url == "https://data.scryfall.io/cards-today.gz"
 
 
 @pytest.mark.parametrize("contents", [b"", gzip.compress(b"")])

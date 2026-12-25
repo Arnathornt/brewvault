@@ -1,6 +1,7 @@
 import dataclasses
 import gzip
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 from unittest.mock import patch
@@ -8,6 +9,7 @@ from uuid import UUID
 
 import pytest
 from django.core.management import CommandError, call_command
+from django.db import DataError
 
 from catalog.models import Card
 from catalog.scryfall import ScryfallError
@@ -82,6 +84,73 @@ def test_a_card_missing_from_the_file_is_kept_and_counted() -> None:
 
     assert result == LoadResult(new=0, changed=0, missing=1)
     assert Card.objects.count() == 2
+
+
+def missing_since(number: int) -> datetime | None:
+    return Card.objects.get(scryfall_id=UUID(int=number)).missing_since
+
+
+# All loads of a test share one transaction, so now() never moves. A date set in the past shows
+# whether a later load overwrites it.
+LONG_AGO = datetime(2020, 1, 1, tzinfo=UTC)
+
+
+def lose_card_2() -> None:
+    load_cards([card(1), card(2)])
+    load_cards([card(1)])
+    Card.objects.filter(scryfall_id=UUID(int=2)).update(missing_since=LONG_AGO)
+
+
+def test_a_card_is_marked_the_first_time_it_is_missing() -> None:
+    load_cards([card(1), card(2)])
+    assert missing_since(2) is None
+
+    load_cards([card(1)])
+
+    assert missing_since(2) is not None
+    assert missing_since(1) is None
+    assert Card.objects.get(scryfall_id=UUID(int=2)).price_usd == Decimal("1.00")
+
+
+def test_a_card_that_is_still_missing_keeps_its_date() -> None:
+    lose_card_2()
+
+    result = load_cards([card(1)])
+
+    assert result == LoadResult(new=0, changed=0, missing=1)
+    assert missing_since(2) == LONG_AGO
+
+
+def test_a_card_that_returns_with_the_same_data_is_unmarked() -> None:
+    lose_card_2()
+
+    result = load_cards([card(1), card(2)])
+
+    assert result == LoadResult(new=0, changed=1, missing=0)
+    assert missing_since(2) is None
+
+
+def test_a_card_that_returns_with_another_price_is_unmarked() -> None:
+    lose_card_2()
+
+    result = load_cards([card(1), card(2, price_usd="4.00")])
+
+    assert result == LoadResult(new=0, changed=1, missing=0)
+    assert missing_since(2) is None
+    assert Card.objects.get(scryfall_id=UUID(int=2)).price_usd == Decimal("4.00")
+
+
+def test_a_failed_load_marks_nothing() -> None:
+    load_cards([card(1), card(2)])
+
+    # The count runs after the mark, so this load fails with card 2 already marked.
+    with (
+        patch("catalog.services._COUNT_MISSING", "SELECT 1 / 0"),
+        pytest.raises(DataError),
+    ):
+        load_cards([card(1)])
+
+    assert missing_since(2) is None
 
 
 def test_a_failure_halfway_leaves_the_catalog_as_it_was() -> None:
