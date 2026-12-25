@@ -1,8 +1,8 @@
 # `make check` defines "green", locally and in CI.
-.PHONY: check lint types imports migrations migrate refresh-catalog audit snapshot test-unit test-integration test-db-down db-up up down sample run
+.PHONY: check lint types imports migrations migrate refresh-catalog audit snapshot css css-watch test-unit test-integration test-db-down db-up up down sample run
 
 check:  ## everything that must pass before a pull request
-	$(MAKE) -j4 --output-sync=target lint types imports migrations test-unit
+	$(MAKE) -j4 --output-sync=target lint types imports migrations css test-unit
 	$(MAKE) test-integration
 
 lint:
@@ -52,5 +52,11 @@ refresh-catalog:  ## downloads about 56 MB from Scryfall
 snapshot:  ## stores today's prices of the owned cards; load the catalog first
 	uv run python manage.py take_price_snapshot
 
-run:
+css:  ## builds the stylesheet; the first time it downloads Tailwind (ADR 0020)
+	uv run python scripts/tailwind.py
+
+css-watch:  ## rebuilds it while templates change
+	uv run python scripts/tailwind.py --watch
+
+run: css
 	uv run python manage.py runserver 127.0.0.1:8000

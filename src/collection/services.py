@@ -22,6 +22,7 @@ from django.db.models import (
     QuerySet,
     When,
 )
+from django.db.models.functions import Collate
 from django.utils import timezone
 
 from catalog.services import CardPrices, current_prices, last_load_at, missing_cards
@@ -330,7 +331,7 @@ def list_moved_copies(movement_id: int) -> QuerySet[MovedCopy, Any]:
         .order_by(
             "name",
             "set_code",
-            "collector_number",
+            Collate("collector_number", "natural_numbers"),
             "copy__card_id",
             "copy__finish",
             "copy__language",
@@ -436,7 +437,7 @@ def list_copies(conditions: list[Condition]) -> QuerySet[Copy, Any]:
         .order_by(
             "name",
             "set_code",
-            "collector_number",
+            Collate("collector_number", "natural_numbers"),
             "card_id",
             "finish",
             "language",

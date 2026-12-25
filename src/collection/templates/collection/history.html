@@ -5,10 +5,11 @@
 {% block content %}
 <h1>History</h1>
 
-{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+{% if error %}<p role="alert" class="rounded-md border border-danger bg-surface px-4 py-2 text-danger">{{ error }}</p>{% endif %}
 
 {% if rows %}
 <p>A movement can be undone while its copies have not moved again. Undoing an undo moves them back.</p>
+<div class="table-box">
 <table>
   <caption>Movements, newest first</caption>
   <thead>
@@ -44,9 +45,10 @@
     {% endfor %}
   </tbody>
 </table>
+</div>
 
 {% if page.has_other_pages %}
-<nav aria-label="Pages">
+<nav aria-label="Pages" class="pages">
   {% if page.has_previous %}<a href="{% url 'collection:history' %}?page={{ page.previous_page_number }}">Previous</a>{% endif %}
   <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
   {% if page.has_next %}<a href="{% url 'collection:history' %}?page={{ page.next_page_number }}">Next</a>{% endif %}

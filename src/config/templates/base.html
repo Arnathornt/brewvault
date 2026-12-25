@@ -1,20 +1,33 @@
-<!doctype html>
+{% load static %}<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
   <title>{% block title %}brewvault{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'app.css' %}">
 </head>
 <body>
-  <nav aria-label="Main">
-    <a href="{% url 'collection:copy-list' %}">Copies</a>
-    <a href="{% url 'collection:location-list' %}">Locations</a>
-    <a href="{% url 'collection:history' %}">History</a>
-    <a href="{% url 'collection:import-new' %}">Import</a>
-  </nav>
-  <main>
+  {% with current_view=request.resolver_match.url_name %}
+  <header class="border-b border-line bg-surface">
+    <div class="mx-auto flex max-w-7xl flex-wrap items-center gap-x-8 gap-y-2 px-4 py-3">
+      <span class="font-display text-xl font-bold">brew<span class="text-brass">vault</span></span>
+      <nav aria-label="Main" class="flex gap-1">
+        {% url 'collection:copy-list' as copies_url %}
+        {% url 'collection:location-list' as locations_url %}
+        {% url 'collection:history' as history_url %}
+        {% url 'collection:import-new' as import_url %}
+        {% include "nav_link.html" with url=copies_url text="Copies" current=current_view|add:" " sections="copy-list card-detail movement-new " %}
+        {% include "nav_link.html" with url=locations_url text="Locations" current=current_view|add:" " sections="location-list location-edit " %}
+        {% include "nav_link.html" with url=history_url text="History" current=current_view|add:" " sections="history movement-detail movement-undo " %}
+        {% include "nav_link.html" with url=import_url text="Import" current=current_view|add:" " sections="import-new " %}
+      </nav>
+    </div>
+  </header>
+  {% endwith %}
+  <main class="mx-auto max-w-7xl px-4 py-6">
     <div role="status">
-      {% for message in messages %}<p>{{ message }}</p>{% endfor %}
+      {% for message in messages %}<p class="rounded-md border border-good bg-surface px-4 py-2 text-good">{{ message }}</p>{% endfor %}
     </div>
     {% block content %}{% endblock %}
   </main>

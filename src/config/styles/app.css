@@ -1,0 +1,98 @@
+/* brewvault's look (ADR 0020). Tailwind only reads the folders named here. */
+@import "tailwindcss" source(none);
+@source "../templates";
+@source "../../collection/templates";
+
+/* Warm paper and brass in light; a dark cellar in dark. The system chooses. */
+:root {
+  color-scheme: light dark;
+  --page: #faf7f2;
+  --surface: #ffffff;
+  --ink: #241c2e;
+  --muted: #6b6175;
+  --line: #e4ddd2;
+  --field-line: #8a8094; /* at least 3:1 against the field, so it can be seen */
+  --accent: #6d28a8;
+  --accent-ink: #ffffff;
+  --brass: #a8701a;
+  --danger: #b3261e;
+  --good: #1e6b45;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #17121d;
+    --surface: #211a29;
+    --ink: #ece6f2;
+    --muted: #a99fb5;
+    --line: #382f43;
+    --field-line: #7d7291;
+    --accent: #c59cf2;
+    --accent-ink: #1d1228;
+    --brass: #e0b15c;
+    --danger: #ff9d94;
+    --good: #82d3a5;
+  }
+}
+
+@theme inline {
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-field-line: var(--field-line);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-brass: var(--brass);
+  --color-danger: var(--danger);
+  --color-good: var(--good);
+  --font-display: ui-serif, Georgia, "Times New Roman", serif;
+}
+
+/* Elements that repeat on every page are styled once, here. */
+@layer base {
+  body { @apply bg-page text-ink antialiased; }
+  h1 { @apply mb-4 font-display text-3xl font-bold; }
+  h2 { @apply mt-8 mb-3 font-display text-xl font-bold; }
+  p, ul { @apply mb-4; }
+  ul { @apply list-disc pl-5; }
+  a { @apply text-accent underline underline-offset-2 hover:no-underline; }
+  code { @apply rounded bg-line px-1.5 py-0.5 text-sm; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-accent; }
+
+  label, legend { @apply mb-1 block text-sm font-medium text-muted; }
+  input:not([type="checkbox"], [type="radio"], [type="hidden"]), select {
+    @apply h-9 w-full rounded-md border border-field-line bg-surface px-3 text-ink;
+  }
+  input[type="number"] { @apply tabular-nums; }
+  input[type="checkbox"], input[type="radio"] { @apply size-4 align-middle accent-accent; }
+  /* Django writes each choice of a list as a label around its box. */
+  label:has(> input) { @apply mb-0 flex items-center gap-2 text-ink; }
+  button, input[type="file"]::file-selector-button {
+    @apply cursor-pointer rounded-md border border-accent bg-accent px-4 py-1.5 font-medium text-accent-ink hover:opacity-90;
+  }
+  input[type="file"]::file-selector-button { @apply mr-3; }
+  input[type="file"] { @apply h-auto py-1.5; }
+  .errorlist { @apply mb-2 list-none pl-0 text-sm font-medium text-danger; }
+
+  /* A wide table scrolls inside its own box, not the whole page. */
+  .table-box { @apply mb-4 overflow-x-auto rounded-lg border border-line bg-surface; }
+  table { @apply w-full border-collapse text-sm; }
+  caption { @apply sr-only; }
+  th, td { @apply border-b border-line px-3 py-2 text-left align-middle; }
+  thead th { @apply text-xs font-semibold tracking-wide whitespace-nowrap text-muted uppercase; }
+  tbody th { @apply font-medium; }
+  tbody tr:last-child > * { @apply border-b-0; }
+  tbody tr:hover { @apply bg-page; }
+  td { @apply tabular-nums; }
+}
+
+@layer components {
+  .card { @apply mb-6 rounded-lg border border-line bg-surface p-4; }
+  .card > :first-child { @apply mt-0; }
+  .card > :last-child { @apply mb-0; }
+  .pages { @apply flex items-center gap-4 text-sm text-muted; }
+  /* The boxes of a multiple choice, in a row that wraps. Django gives the list the field's ID. */
+  .filters #id_color, .filters #id_rarity { @apply flex flex-wrap gap-x-4 gap-y-1 py-1.5; }
+}

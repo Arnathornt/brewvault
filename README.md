@@ -29,7 +29,8 @@ Details: [docs/product/scope.md](docs/product/scope.md). Decisions: [docs/adr/](
 
 ## Stack
 
-Python 3.14, Django with server-rendered templates and htmx (not added yet), PostgreSQL 18 through psycopg.
+Python 3.14, Django with server-rendered templates and htmx (not added yet), Tailwind CSS built with its
+standalone program, PostgreSQL 18 through psycopg.
 A modular monolith with two modules, `catalog` and `collection`.
 
 ## Running it
@@ -44,12 +45,14 @@ make sample           # made-up cards; upload tests/fixtures/sample-manabox.csv,
 make down             # stop, and DELETE the data
 ```
 
+While changing templates, run `make css-watch` in another terminal.
+
 While writing code, run only the database in Docker, so changes reload at once:
 
 ```sh
 make db-up            # database on 127.0.0.1:5432
 make migrate          # create or update its tables
-make run              # http://127.0.0.1:8000/imports/new/
+make run              # builds the stylesheet, then http://127.0.0.1:8000/imports/new/
 make check            # lint, types, module boundaries and tests
 ```
 

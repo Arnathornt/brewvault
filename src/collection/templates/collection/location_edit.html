@@ -7,7 +7,7 @@
 
 <p>An import finds locations by name: a later file that still says "{{ location.name }}" creates it again.</p>
 
-<form method="post" action="{% url 'collection:location-edit' location.pk %}" novalidate>
+<form method="post" action="{% url 'collection:location-edit' location.pk %}" novalidate class="card flex max-w-xl flex-wrap items-end gap-4">
   {% csrf_token %}
   <div>{{ form.name.as_field_group }}</div>
   <button type="submit">Rename</button>
