@@ -41,8 +41,10 @@
   </ul>
   <input type="hidden" name="imports_before" value="{{ warning.imports_before }}">
   <p>
-    <input type="checkbox" id="confirm" name="confirm" value="{{ sha256 }}">
-    <label for="confirm">Import anyway (choose the file again)</label>
+    <label>
+      <input type="checkbox" id="confirm" name="confirm" value="{{ sha256 }}">
+      Import anyway (choose the file again)
+    </label>
   </p>
   {% endif %}
 

@@ -34,6 +34,7 @@ from collection.services import (
     rename_location,
     undo_movement,
 )
+from collection.templatetags import display
 
 _ROWS_PER_PAGE = 100
 _MOVEMENTS_PER_PAGE = 50
@@ -108,7 +109,8 @@ def _move_fields(request: HttpRequest, row: dict[str, Any]) -> dict[str, Any]:
         "chosen": request.POST.get(quantity_name, row["quantity"]),
         "label": (
             f"{row['name']}, {row['set_code'].upper()} {row['collector_number']}, "
-            f"{row['finish']}, {row['language']}, {row['condition']}, in {row['location_name']}"
+            f"{display.label(row['finish'])}, {row['language'].upper()}, "
+            f"{display.label(row['condition'])}, in {row['location_name']}"
         ),
     }
 

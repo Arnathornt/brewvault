@@ -8,6 +8,7 @@
 
 <p>{{ card.set_name }} ({{ card.set_code|upper }}), number {{ card.collector_number }}. {{ card.type_line }}.</p>
 
+<h2>Current price</h2>
 {% if card.missing_since %}<p class="text-danger">Old price: the card is no longer in the catalog file.</p>{% endif %}
 <div class="table-box">
 <table>

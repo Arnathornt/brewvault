@@ -62,9 +62,11 @@
       <td class="uppercase">{{ row.language }}</td>
       <td>{{ row.condition|label }}</td>
       <td>{{ row.location_name }}</td>
-      <td class="flex items-center gap-2">
+      <td>
+        <div class="flex items-center gap-2">
         x{{ row.quantity }}
         <input type="number" name="{{ row.quantity_name }}" value="{{ row.chosen }}" min="1" max="{{ row.quantity }}" aria-label="Copies to move of {{ row.label }}" class="max-w-20">
+        </div>
       </td>
       <td>{{ row.price_eur|eur }}{% if row.price_is_old %} (old price){% endif %}</td>
       <td>{{ row.price_usd|usd }}{% if row.price_is_old %} (old price){% endif %}</td>
