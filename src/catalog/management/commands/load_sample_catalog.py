@@ -1,0 +1,69 @@
+from decimal import Decimal
+from typing import Any
+from uuid import UUID
+
+from django.conf import settings
+from django.core.management.base import BaseCommand, CommandError
+
+from catalog.services import CardData, load_cards
+
+_SETS = {"smp": "Sample Set", "smo": "Sample Set Two"}
+
+# set, number, name, type line, colours, mana value, rarity, price in EUR.
+# tests/fixtures/sample-manabox.csv lists these cards in the same order.
+_CARDS = [
+    ("smp", "1", "Sample Sentinel", "Creature — Human Soldier", "W", 2, "common", "0.10"),
+    ("smp", "2", "Sample Tidecaller", "Creature — Merfolk Wizard", "U", 3, "uncommon", "0.25"),
+    ("smp", "3", "Sample Gravedigger", "Creature — Zombie", "B", 4, "common", "0.05"),
+    ("smp", "4", "Sample Firebrand", "Creature — Goblin Shaman", "R", 1, "rare", "1.50"),
+    ("smp", "5", "Sample Behemoth", "Creature — Beast", "G", 7, "mythic", "12.00"),
+    ("smp", "6", "Sample Bolt", "Instant", "R", 1, "common", "0.80"),
+    ("smp", "7", "Sample Insight", "Sorcery", "U", 5, "rare", "3.00"),
+    ("smo", "1", "Sample Guildmage", "Creature — Elf Cleric", "GW", 2, "uncommon", "0.40"),
+    ("smo", "2", "Sample Relic", "Artifact — Equipment", "", 2, "uncommon", "0.30"),
+    ("smo", "3", "Sample Wastes", "Basic Land", "", 0, "common", "0.02"),
+    ("smo", "4", "Sample Blessing", "Enchantment — Aura", "W", 3, "rare", "0.90"),
+    ("smo", "5", "Sample Wanderer", "Legendary Planeswalker — Sample", "BR", 4, "mythic", "8.00"),
+]
+
+
+def _sample_cards() -> list[CardData]:
+    cards = []
+    for index, card in enumerate(_CARDS, start=1):
+        set_code, number, name, type_line, colors, mana_value, rarity, eur = card
+        price = Decimal(eur)
+        cards.append(
+            CardData(
+                # Fixed and obviously made up, so loading twice changes nothing.
+                scryfall_id=UUID(f"00000000-0000-4000-8000-{index:012d}"),
+                oracle_id=UUID(f"00000000-0000-4000-9000-{index:012d}"),
+                name=name,
+                lang="en",
+                type_line=type_line,
+                colors=sorted(colors),
+                mana_value=Decimal(mana_value),
+                rarity=rarity,
+                set_code=set_code,
+                set_name=_SETS[set_code],
+                collector_number=number,
+                price_usd=price,
+                price_usd_foil=price * 2,
+                price_usd_etched=price * 3,
+                price_eur=price,
+                price_eur_foil=price * 2,
+            )
+        )
+    return cards
+
+
+class Command(BaseCommand):
+    help = "Load a few made-up cards, to try the application in Local (ADR 0014)."
+
+    def handle(self, *args: Any, **options: Any) -> None:
+        if not settings.DEBUG:
+            raise CommandError("Made-up cards are for Local only: DEBUG is off.")
+        result = load_cards(_sample_cards())
+        self.stdout.write(
+            f"{result.new} new, {result.changed} changed. "
+            "To import copies of them, upload tests/fixtures/sample-manabox.csv."
+        )
