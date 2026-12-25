@@ -6,6 +6,7 @@ of Scryfall's search syntax could build the same ones. Only `to_q` knows the dat
 Each lookup goes from `Copy` through its foreign key to `Card`, the join that ADR 0001 allows.
 """
 
+import re
 from dataclasses import dataclass
 from decimal import Decimal
 from enum import StrEnum
@@ -83,18 +84,21 @@ def to_q(condition: Condition) -> Q:
                 q &= Q(card__mana_value__lte=maximum)
             return q
         case ColorsMatch(colors, mode):
-            colorList = list(colors)
-            q = Q()
-            if not colorList:
+            color_list = list(colors)
+            if not color_list:
                 return Q(card__colors__contained_by=[])
+            q = Q()
             if mode == ColorMode.AT_MOST:
-                q &= Q(card__colors__contained_by=colorList)
+                q &= Q(card__colors__contained_by=color_list)
             if mode == ColorMode.INCLUDING:
-                q &= Q(card__colors__contains=colorList)
+                q &= Q(card__colors__contains=color_list)
             if mode == ColorMode.EXACT:
-                q &= Q(card__colors__contained_by=colorList) & Q(card__colors__contains=colorList)
+                q &= Q(card__colors__contained_by=color_list) & Q(card__colors__contains=color_list)
             return q
-        case TypeHasWords():
-            raise NotImplementedError("Exercise 3")
+        case TypeHasWords(words):
+            q = Q()
+            for word in words:
+                q &= Q(card__type_line__iregex=rf"\y{re.escape(word)}\y")
+            return q
         case _:
             assert_never(condition)
