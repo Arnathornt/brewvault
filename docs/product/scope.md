@@ -42,11 +42,15 @@ app warns and asks what to do.
 | Phase | Contents |
 |---|---|
 | F1a Organise | Import, locations, bulk move, history and undo, current price and snapshot, card page with price history. Filters: name, colour, type and subtype, rarity, set, mana value, location |
+| Design | Shared layout and navigation, readable tables, forms and values, a visual identity, light and dark following the system. Before F1b |
 | F1b Complete | Manual add and edit, price range, commander colour and rules text filters, oracle tags, importing a single box from a CSV, drag and drop |
 | F2 Production | Develop and Production environments, real import, daily ingestion, price charts, alerts |
 | F3a Decks / F3b Consistency | Theoretical and active decks / Monte Carlo simulation |
 | F4 Lab / F5 Scale | Batches of Forge games / Kubernetes jobs |
 | Optional | Import from other apps, own card scanner, LLM assistant, Scryfall search syntax |
+
+**Card images** will be shown in a later phase, not chosen yet. The design slice does not include them: the
+catalog does not store their addresses.
 
 Each phase must be useful on its own, except that real use starts in F2
 ([ADR 0014](../adr/0014-local-develop-production.md)). F1a is done when, with made-up data in Local, cards are
