@@ -12,8 +12,9 @@ more than 3,000 cards and is used once or twice a week.
 
 **brewvault is the source of truth. ManaBox is only the scanner.**
 
-- Import only adds copies. It never removes or changes them, and it warns when a file was already imported.
-  Every copy remembers its origin.
+- Import only adds copies. It never removes or changes them. It warns when a file was already imported, or when
+  at least half of its copies are already owned. Every copy remembers its origin.
+- Purchase price, misprint and altered are not stored; the import says how many copies had them.
 - Unlimited locations. Moving means: filter, select several copies, choose the destination.
 - Every movement is recorded. Any of them can be undone while its copies are still where it left them.
 - Current price for every card. A manual command stores today's snapshot for owned cards; gaps are accepted.
