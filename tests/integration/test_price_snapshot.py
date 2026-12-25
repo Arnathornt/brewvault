@@ -1,6 +1,6 @@
 """Price snapshots (ADR 0005, ADR 0018): the service and the command."""
 
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from uuid import UUID
 
@@ -14,6 +14,14 @@ from collection.models import Copy, Location, PriceSnapshot
 from collection.services import SnapshotError, SnapshotResult, take_price_snapshot
 
 pytestmark = pytest.mark.django_db
+
+NOON = datetime(2026, 3, 15, 12, tzinfo=UTC)
+
+
+@pytest.fixture(autouse=True)
+def clock(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Stop the clock, so a test that runs across midnight does not see two different days."""
+    monkeypatch.setattr(timezone, "now", lambda: NOON)
 
 
 def card(number: int, *, eur: str | None = "1.00") -> CardData:
