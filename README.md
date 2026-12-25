@@ -81,7 +81,7 @@ The defaults are for local use only. Do not expose this to a network.
 
 The code is under the [MIT licence](LICENSE). The licence does **not** cover card data or card images.
 
-Card data and prices come from [Scryfall](https://scryfall.com/docs/api). This project is not produced or
+Card data, prices and mana symbols come from [Scryfall](https://scryfall.com/docs/api). This project is not produced or
 endorsed by Scryfall or Wizards of the Coast. It is unofficial Fan Content permitted under the
 [Fan Content Policy](https://company.wizards.com/en/legal/fancontentpolicy). Portions of the materials used
 are property of Wizards of the Coast. ©Wizards of the Coast LLC.

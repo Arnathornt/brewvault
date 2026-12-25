@@ -92,6 +92,7 @@
   .card { @apply mb-6 rounded-lg border border-line bg-surface p-4; }
   .card > :first-child { @apply mt-0; }
   .card > :last-child { @apply mb-0; }
+  .mana { @apply inline size-4; }
   .pages { @apply flex items-center gap-4 text-sm text-muted; }
   /* The boxes of a multiple choice, in a row that wraps. Django gives the list the field's ID. */
   .filters #id_color, .filters #id_rarity { @apply flex flex-wrap gap-x-4 gap-y-1 py-1.5; }

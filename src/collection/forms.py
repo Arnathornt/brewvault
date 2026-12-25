@@ -4,6 +4,8 @@ from typing import Any
 from django import forms
 from django.core.files.uploadedfile import UploadedFile
 from django.utils.datastructures import MultiValueDict
+from django.utils.html import format_html
+from django.utils.safestring import SafeString
 
 from collection.filters import (
     ColorMode,
@@ -20,13 +22,23 @@ from collection.manabox import MAX_BYTES, MAX_NAME_LENGTH
 from collection.services import all_locations, owned_sets
 
 _COLORLESS = "C"
+# Mana symbols are linked from Scryfall, not copied: they belong to Wizards of the Coast.
+_SYMBOL_URL = "https://svgs.scryfall.io/card-symbols/{}.svg"
+
+
+def _color(letter: str, name: str) -> tuple[str, SafeString]:
+    # The name is next to the symbol, so the image has no text of its own.
+    symbol = _SYMBOL_URL.format(letter)
+    return letter, format_html('<img src="{}" alt="" class="mana"> {}', symbol, name)
+
+
 _COLORS = [
-    ("W", "White"),
-    ("U", "Blue"),
-    ("B", "Black"),
-    ("R", "Red"),
-    ("G", "Green"),
-    (_COLORLESS, "Colourless"),
+    _color("W", "White"),
+    _color("U", "Blue"),
+    _color("B", "Black"),
+    _color("R", "Red"),
+    _color("G", "Green"),
+    _color(_COLORLESS, "Colourless"),
 ]
 _COLOR_MODES = [
     (ColorMode.EXACT.value, "Exactly these colours"),
