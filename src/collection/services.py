@@ -199,7 +199,10 @@ def create_location(name: str) -> Location:
 
 
 def rename_location(location_id: int, name: str) -> None:
-    raise NotImplementedError
+    name = _clean_location_name(name)
+    if Location.objects.exclude(pk=location_id).filter(name=name).exists():
+        raise _name_in_use(name)
+    Location.objects.filter(pk=location_id).update(name=name)
 
 
 def list_copies(conditions: list[Condition]) -> QuerySet[Copy, Any]:
