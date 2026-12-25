@@ -265,6 +265,18 @@ def test_the_detail_page_groups_identical_copies(client: Client) -> None:
     assert "Box" in body and "Deck" in body
 
 
+def test_the_rows_of_an_undo_are_ordered_by_destination(client: Client) -> None:
+    # Created in the opposite order of their names, so that IDs do not give the answer away.
+    last = add(1, "Zzz box")
+    first = add(1, "Aaa box")
+    move(last + first, "Deck")
+    undo_movement(latest().pk)
+
+    body = client.get(f"/movements/{latest().pk}/").content.decode()
+
+    assert body.index("Aaa box") < body.index("Zzz box")
+
+
 def test_an_unknown_movement_is_not_found(client: Client) -> None:
     assert client.get("/movements/999999/").status_code == 404
 

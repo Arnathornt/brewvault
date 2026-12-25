@@ -314,6 +314,9 @@ def list_moved_copies(movement_id: int) -> QuerySet[MovedCopy, Any]:
             "copy__condition",
             "from_name",
             "from_location_id",
+            # An undo can send identical copies from one location to several.
+            "to_name",
+            "to_location_id",
         )
     )
 
