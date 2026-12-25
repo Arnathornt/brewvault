@@ -48,3 +48,35 @@ class Copy(models.Model):
 
     def __str__(self) -> str:
         return f"{self.card_id} ({self.finish}) in {self.location_id}"
+
+
+class Movement(models.Model):
+    """One change of location for one or more copies (ADR 0017)."""
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self) -> str:
+        return f"Movement {self.pk}"
+
+
+class MovedCopy(models.Model):
+    """What a movement did to one copy. Lines are never edited."""
+
+    movement = models.ForeignKey(Movement, on_delete=models.PROTECT)
+    copy = models.ForeignKey(Copy, on_delete=models.PROTECT)
+    from_location = models.ForeignKey(Location, on_delete=models.PROTECT, related_name="+")
+    to_location = models.ForeignKey(Location, on_delete=models.PROTECT, related_name="+")
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["movement", "copy"], name="moved_copy_once_per_movement"
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(from_location=models.F("to_location")),
+                name="moved_copy_changes_location",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.copy_id}: {self.from_location_id} -> {self.to_location_id}"
