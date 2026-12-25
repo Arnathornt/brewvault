@@ -44,6 +44,7 @@ def movement_new(request: HttpRequest) -> HttpResponse:
                 form.cleaned_data["copy_ids"],
                 location_id=int(location) if location else None,
                 new_location=form.cleaned_data["new_location"],
+                expected_origins=form.cleaned_data["origins"],
             )
         except MoveError as error:
             form.add_error(None, str(error))
@@ -75,9 +76,13 @@ def _move_fields(request: HttpRequest, row: dict[str, Any]) -> dict[str, Any]:
     """Add what the move form needs, keeping what was ticked and typed."""
     value = ",".join(str(copy_id) for copy_id in row["copy_ids"])
     quantity_name = f"quantity-{row['copy_ids'][0]}"
+    from_name = f"from-{row['copy_ids'][0]}"
+    # A row whose copies have changed location since it was ticked is not ticked again.
+    listed_in = request.POST.get(from_name, str(row["location_id"]))
     return row | {
         "value": value,
-        "ticked": value in request.POST.getlist("row"),
+        "from_name": from_name,
+        "ticked": value in request.POST.getlist("row") and listed_in == str(row["location_id"]),
         "quantity_name": quantity_name,
         "chosen": request.POST.get(quantity_name, row["quantity"]),
         "label": (

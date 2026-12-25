@@ -65,8 +65,8 @@ class LocationForm(forms.Form):
 class MoveForm(forms.Form):
     """Where the ticked rows of the copy list go.
 
-    The rows are not fields: each sends `row` with the IDs of its copies, such as "4,5,6", and
-    `quantity-4` with how many of them to move.
+    The rows are not fields: each sends `row` with the IDs of its copies, such as "4,5,6",
+    `quantity-4` with how many of them to move and `from-4` with the location it was listed in.
     """
 
     location = forms.ChoiceField(label="Move to", required=False)
@@ -84,6 +84,7 @@ class MoveForm(forms.Form):
         data = super().clean() or {}
         assert isinstance(self.data, MultiValueDict)
         copy_ids: list[int] = []
+        origins: dict[int, int] = {}
         for row in self.data.getlist("row"):
             ids = _copy_ids(row)
             if not ids:
@@ -94,7 +95,11 @@ class MoveForm(forms.Form):
                     f"A ticked row has a wrong quantity: choose between 1 and {len(ids)}."
                 )
             copy_ids.extend(ids[:quantity])
+            origin = _positive(self.data.get(f"from-{ids[0]}", ""))
+            if origin is not None:
+                origins.update(dict.fromkeys(ids, origin))
         data["copy_ids"] = copy_ids
+        data["origins"] = origins
         return data
 
 

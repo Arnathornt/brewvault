@@ -49,7 +49,7 @@
   <tbody>
     {% for row in rows %}
     <tr>
-      <td><input type="checkbox" name="row" value="{{ row.value }}" aria-label="Select {{ row.label }}"{% if row.ticked %} checked{% endif %}></td>
+      <td><input type="checkbox" name="row" value="{{ row.value }}" aria-label="Select {{ row.label }}"{% if row.ticked %} checked{% endif %}><input type="hidden" name="{{ row.from_name }}" value="{{ row.location_id }}"></td>
       <th scope="row">{{ row.name }}</th>
       <td>{{ row.set_code|upper }}</td>
       <td>{{ row.collector_number }}</td>

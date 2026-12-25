@@ -107,7 +107,7 @@ def _to_row(values: dict[str, str], line: int) -> ImportRow:
         finish=values["Foil"],
         language=values["Language"],
         condition=values["Condition"],
-        location=values["Binder Name"],
+        location=values["Binder Name"].strip(),
         quantity=int(quantity),
     )
 

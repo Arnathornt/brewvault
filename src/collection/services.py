@@ -1,7 +1,7 @@
 """Rules and transactions of the collection (ADR 0006)."""
 
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
@@ -134,12 +134,17 @@ def import_copies(
 
 
 def move_copies(
-    copy_ids: Iterable[int], *, location_id: int | None = None, new_location: str = ""
+    copy_ids: Iterable[int],
+    *,
+    location_id: int | None = None,
+    new_location: str = "",
+    expected_origins: Mapping[int, int] | None = None,
 ) -> MoveResult:
     """Move copies to one location and record the movement (ADR 0017), all or nothing.
 
     The destination is an existing location or a name, which is created if it is not in use.
-    Copies that are already there are left out of the movement.
+    Copies that are already there are left out of the movement. `expected_origins` says where
+    the user saw each copy: if one to be moved is somewhere else by now, nothing moves.
     """
     ids = set(copy_ids)
     new_location = new_location.strip()
@@ -166,6 +171,11 @@ def move_copies(
         moving = [copy for copy in copies if copy.location_id != destination.pk]
         if not moving:
             raise MoveError(f"The selected copies are already in {destination.name}.")
+        expected = expected_origins or {}
+        if any(expected.get(copy.pk, copy.location_id) != copy.location_id for copy in moving):
+            raise MoveError(
+                "Some copies are no longer where the list showed them. Nothing was moved."
+            )
 
         movement = Movement.objects.create()
         MovedCopy.objects.bulk_create(
