@@ -6,6 +6,10 @@
   <title>{% block title %}brewvault{% endblock %}</title>
 </head>
 <body>
+  <nav aria-label="Main">
+    <a href="{% url 'collection:copy-list' %}">Copies</a>
+    <a href="{% url 'collection:import-new' %}">Import</a>
+  </nav>
   <main>
     {% block content %}{% endblock %}
   </main>

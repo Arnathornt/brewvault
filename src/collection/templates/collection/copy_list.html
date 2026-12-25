@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+
+{% block title %}Copies · brewvault{% endblock %}
+
+{% block content %}
+<h1>Copies</h1>
+
+<form method="get">
+  {% for field in form %}
+  <div>{{ field.as_field_group }}</div>
+  {% endfor %}
+  <button type="submit">Search</button>
+  <a href="{% url 'collection:copy-list' %}">Clear filters</a>
+</form>
+
+{% if page %}
+<p>{{ total }} cop{{ total|pluralize:"y,ies" }} found.</p>
+<table>
+  <caption>Copies</caption>
+  <thead>
+    <tr>
+      <th scope="col">Name</th>
+      <th scope="col">Set</th>
+      <th scope="col">Number</th>
+      <th scope="col">Finish</th>
+      <th scope="col">Language</th>
+      <th scope="col">Condition</th>
+      <th scope="col">Location</th>
+      <th scope="col">Copies</th>
+      <th scope="col">Price of one (EUR)</th>
+      <th scope="col">Price of one (USD)</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for row in page %}
+    <tr>
+      <th scope="row">{{ row.name }}</th>
+      <td>{{ row.set_code|upper }}</td>
+      <td>{{ row.collector_number }}</td>
+      <td>{{ row.finish }}</td>
+      <td>{{ row.language }}</td>
+      <td>{{ row.condition }}</td>
+      <td>{{ row.location_name }}</td>
+      <td>x{{ row.quantity }}</td>
+      <td>{{ row.price_eur|default_if_none:"—" }}{% if row.price_is_old %} (old price){% endif %}</td>
+      <td>{{ row.price_usd|default_if_none:"—" }}{% if row.price_is_old %} (old price){% endif %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+{% if page.has_other_pages %}
+<nav aria-label="Pages">
+  {% if page.has_previous %}<a href="{% querystring page=page.previous_page_number %}">Previous</a>{% endif %}
+  <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+  {% if page.has_next %}<a href="{% querystring page=page.next_page_number %}">Next</a>{% endif %}
+</nav>
+{% endif %}
+{% elif not form.errors %}
+  {% if filtered %}
+  <p>No copies match these filters.</p>
+  {% else %}
+  <p>No copies yet. <a href="{% url 'collection:import-new' %}">Import them from ManaBox</a>.</p>
+  {% endif %}
+{% endif %}
+{% endblock %}
