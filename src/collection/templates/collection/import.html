@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+
+{% block title %}Import from ManaBox · brewvault{% endblock %}
+
+{% block content %}
+<h1>Import from ManaBox</h1>
+
+{% if result %}
+<section role="status">
+  <h2>Import finished</h2>
+  <p>{{ result.copies }} cop{{ result.copies|pluralize:"y,ies" }} added.</p>
+  {% if result.new_locations %}
+  <p>New locations:</p>
+  <ul>
+    {% for name in result.new_locations %}<li>{{ name }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+  {% if export.priced_copies %}
+  <p>{{ export.priced_copies }} cop{{ export.priced_copies|pluralize:"y,ies" }} had a purchase price, which is not stored.</p>
+  {% endif %}
+  {% if export.marked_copies %}
+  <p>{{ export.marked_copies }} cop{{ export.marked_copies|pluralize:"y was,ies were" }} marked as misprint or altered, which is not stored.</p>
+  {% endif %}
+</section>
+{% endif %}
+
+<p>Importing only adds copies. Export only the cards that are new: a full export adds your collection again.</p>
+
+<form method="post" enctype="multipart/form-data">
+  {% csrf_token %}
+  <p>
+    {{ form.file.label_tag }}
+    {{ form.file }}
+  </p>
+  {{ form.file.errors }}
+
+  {% if warning %}
+  <ul>
+    {% if warning.last_import %}<li>This file was already imported: {{ warning.last_import.copy_count }} cop{{ warning.last_import.copy_count|pluralize:"y was,ies were" }} added on {{ warning.last_import.created_at|date:"Y-m-d H:i" }} UTC.</li>{% endif %}
+    {% if warning.owned %}<li>{{ warning.owned }} of the {{ warning.total }} copies in the file match copies you already own.</li>{% endif %}
+  </ul>
+  <input type="hidden" name="imports_before" value="{{ warning.imports_before }}">
+  <p>
+    <input type="checkbox" id="confirm" name="confirm" value="{{ sha256 }}">
+    <label for="confirm">Import anyway (choose the file again)</label>
+  </p>
+  {% endif %}
+
+  <button type="submit">Import</button>
+</form>
+
+{% if unknown %}
+<p>Run <code>make refresh-catalog</code> and try again.</p>
+<table>
+  <caption>Cards that are not in the catalog</caption>
+  <thead>
+    <tr><th scope="col">Line</th><th scope="col">Name</th><th scope="col">Scryfall ID</th></tr>
+  </thead>
+  <tbody>
+    {% for row in unknown %}
+    <tr><td>{{ row.line }}</td><td>{{ row.name }}</td><td>{{ row.scryfall_id }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endblock %}

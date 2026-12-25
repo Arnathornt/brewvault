@@ -1,6 +1,7 @@
 """Settings for local use. The defaults are not safe for a deployed instance (ADR 0003, F2)."""
 
 import os
+from pathlib import Path
 
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "django-insecure-local-development-only")
 DEBUG = os.environ.get("DJANGO_DEBUG", "true") == "true"
@@ -20,6 +21,13 @@ MIDDLEWARE = [
 ]
 
 ROOT_URLCONF = "config.urls"
+TEMPLATES = [
+    {
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "DIRS": [Path(__file__).parent / "templates"],
+        "APP_DIRS": True,
+    }
+]
 WSGI_APPLICATION = "config.wsgi.application"
 
 DATABASES = {
