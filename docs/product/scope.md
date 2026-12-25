@@ -42,12 +42,25 @@ app warns and asks what to do.
 | Phase | Contents |
 |---|---|
 | F1a Organise | Import, locations, bulk move, history and undo, current price and snapshot, card page with price history. Filters: name, colour, type and subtype, rarity, set, mana value, location |
-| Design | Shared layout and navigation, readable tables, forms and values, a visual identity, light and dark following the system. Before F1b |
+| F1a Frontend | Shared layout and navigation, readable tables and values, a visual identity, light and dark, styled controls. Before F1b |
 | F1b Complete | Manual add and edit, price range, commander colour and rules text filters, oracle tags, importing a single box from a CSV, drag and drop |
 | F2 Production | Develop and Production environments, real import, daily ingestion, price charts, alerts |
 | F3a Decks / F3b Consistency | Theoretical and active decks / Monte Carlo simulation |
 | F4 Lab / F5 Scale | Batches of Forge games / Kubernetes jobs |
 | Optional | Import from other apps, own card scanner, LLM assistant, Scryfall search syntax |
+
+### F1a Frontend
+
+Done: layout and navigation, theme, readable values, mana symbols and a home page
+([ADR 0020](../adr/0020-tailwind-standalone.md)).
+
+Pending, to be designed with the owner before building it:
+
+- Dropdowns, checkboxes and row tick boxes still look like plain HTML.
+- Reference for dropdowns: a menu panel of its own, darker than the page, with a heading, rows with an icon,
+  a title and a smaller second line, dividers between groups and a "More..." entry at the end.
+- Open question: a native `<select>` cannot be styled that far in every browser. A custom control needs
+  JavaScript and its own keyboard and screen reader support (ADR 0002).
 
 **Card images** will be shown in a later phase, not chosen yet. The design slice does not include them: the
 catalog does not store their addresses.
