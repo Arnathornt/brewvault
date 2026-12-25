@@ -1,5 +1,6 @@
 import hashlib
 from typing import Any
+from uuid import UUID
 
 from django.contrib import messages
 from django.core.paginator import Paginator
@@ -8,6 +9,8 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
+from catalog.services import find_card
+from collection.filters import CardIs
 from collection.forms import FilterForm, ImportForm, LocationForm, MoveForm
 from collection.manabox import ManaBoxError, read_export
 from collection.services import (
@@ -27,6 +30,7 @@ from collection.services import (
     list_movements,
     move_copies,
     movement_routes,
+    price_history,
     rename_location,
     undo_movement,
 )
@@ -38,6 +42,16 @@ _MOVEMENTS_PER_PAGE = 50
 @require_GET
 def copy_list(request: HttpRequest) -> HttpResponse:
     return _render_copy_list(request, MoveForm())
+
+
+@require_GET
+def card_detail(request: HttpRequest, card_id: UUID) -> HttpResponse:
+    card = find_card(card_id)
+    if card is None:
+        raise Http404("There is no such card")
+    page = Paginator(price_history(card_id), _ROWS_PER_PAGE).get_page(request.GET.get("page"))
+    context = {"card": card, "copies": list_copies([CardIs(card_id)]), "page": page}
+    return render(request, "collection/card_detail.html", context)
 
 
 @require_POST

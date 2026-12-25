@@ -6,6 +6,7 @@ app_name = "collection"
 
 urlpatterns = [
     path("copies/", views.copy_list, name="copy-list"),
+    path("cards/<uuid:card_id>/", views.card_detail, name="card-detail"),
     path("movements/", views.movement_new, name="movement-new"),
     path("movements/<int:movement_id>/", views.movement_detail, name="movement-detail"),
     path("movements/<int:movement_id>/undo/", views.movement_undo, name="movement-undo"),

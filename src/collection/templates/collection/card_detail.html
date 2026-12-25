@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+
+{% block title %}{{ card.name }} · brewvault{% endblock %}
+
+{% block content %}
+<h1>{{ card.name }}</h1>
+
+<p>{{ card.set_name }} ({{ card.set_code|upper }}), number {{ card.collector_number }}. {{ card.type_line }}.</p>
+
+<table>
+  <caption>Current price{% if card.missing_since %} (old price: the card is no longer in the catalog file){% endif %}</caption>
+  <thead>
+    <tr>
+      <th scope="col">Finish</th>
+      <th scope="col">EUR</th>
+      <th scope="col">USD</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th scope="row">normal</th>
+      <td>{{ card.price_eur|default_if_none:"—" }}</td>
+      <td>{{ card.price_usd|default_if_none:"—" }}</td>
+    </tr>
+    <tr>
+      <th scope="row">foil</th>
+      <td>{{ card.price_eur_foil|default_if_none:"—" }}</td>
+      <td>{{ card.price_usd_foil|default_if_none:"—" }}</td>
+    </tr>
+    <tr>
+      <th scope="row">etched</th>
+      <td>—</td>
+      <td>{{ card.price_usd_etched|default_if_none:"—" }}</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>Your copies</h2>
+{% if copies %}
+<table>
+  <caption>Copies of this card</caption>
+  <thead>
+    <tr>
+      <th scope="col">Location</th>
+      <th scope="col">Finish</th>
+      <th scope="col">Language</th>
+      <th scope="col">Condition</th>
+      <th scope="col">Copies</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for row in copies %}
+    <tr>
+      <th scope="row">{{ row.location_name }}</th>
+      <td>{{ row.finish }}</td>
+      <td>{{ row.language }}</td>
+      <td>{{ row.condition }}</td>
+      <td>x{{ row.quantity }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p>You own no copies of this card.</p>
+{% endif %}
+
+<h2>Price history</h2>
+{% if page %}
+<table>
+  <caption>Price snapshots, newest first</caption>
+  <thead>
+    <tr>
+      <th scope="col">Date (UTC)</th>
+      <th scope="col">EUR</th>
+      <th scope="col">EUR foil</th>
+      <th scope="col">USD</th>
+      <th scope="col">USD foil</th>
+      <th scope="col">USD etched</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for snapshot in page %}
+    <tr>
+      <th scope="row">{{ snapshot.day|date:"Y-m-d" }}</th>
+      <td>{{ snapshot.price_eur|default_if_none:"—" }}</td>
+      <td>{{ snapshot.price_eur_foil|default_if_none:"—" }}</td>
+      <td>{{ snapshot.price_usd|default_if_none:"—" }}</td>
+      <td>{{ snapshot.price_usd_foil|default_if_none:"—" }}</td>
+      <td>{{ snapshot.price_usd_etched|default_if_none:"—" }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+{% if page.has_other_pages %}
+<nav aria-label="Pages">
+  {% if page.has_previous %}<a href="?page={{ page.previous_page_number }}">Previous</a>{% endif %}
+  <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+  {% if page.has_next %}<a href="?page={{ page.next_page_number }}">Next</a>{% endif %}
+</nav>
+{% endif %}
+{% else %}
+<p>No price snapshots yet.</p>
+{% endif %}
+{% endblock %}

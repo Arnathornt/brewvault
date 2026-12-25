@@ -15,7 +15,8 @@ and `docs/adr/` before changing anything.
 - Everything in English: code, commits, docs, issues and UI.
 - Python with type hints, checked by `mypy --strict` with `django-stubs`.
 - `catalog` never imports `collection`. `collection` uses only the public interface of `catalog`, except for
-  the card filter query and the foreign key to `Card` (ADR 0001).
+  the card filter query and the foreign keys to `Card`
+  (ADR 0001, ADR 0019).
 - Business rules and transactions live in service functions, not in views (ADR 0006).
 
 ## Tests

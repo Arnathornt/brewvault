@@ -22,6 +22,7 @@ A modular monolith with two modules:
 
 The dependency goes only from `collection` to `catalog`, through its public interface. Two exceptions, both in
 that direction: the card filter may join both, and `Copy` has a foreign key to `Card`. CI checks the imports.
+A third exception was added later: the foreign key of `PriceSnapshot` ([ADR 0019](0019-price-snapshot-foreign-key-to-card.md)).
 `decks` and `simulation` modules are created when F3 needs them.
 
 ## Consequences

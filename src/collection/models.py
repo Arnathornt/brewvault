@@ -84,3 +84,24 @@ class MovedCopy(models.Model):
 
     def __str__(self) -> str:
         return f"{self.copy_id}: {self.from_location_id} -> {self.to_location_id}"
+
+
+class PriceSnapshot(models.Model):
+    """The prices of an owned card on one day (ADR 0005, ADR 0019)."""
+
+    # The unique constraint starts with the card, so its index serves lookups by card too.
+    card = models.ForeignKey("catalog.Card", on_delete=models.PROTECT, db_index=False)
+    day = models.DateField()
+    price_usd = models.DecimalField(max_digits=10, decimal_places=2, null=True)
+    price_usd_foil = models.DecimalField(max_digits=10, decimal_places=2, null=True)
+    price_usd_etched = models.DecimalField(max_digits=10, decimal_places=2, null=True)
+    price_eur = models.DecimalField(max_digits=10, decimal_places=2, null=True)
+    price_eur_foil = models.DecimalField(max_digits=10, decimal_places=2, null=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["card", "day"], name="price_snapshot_once_per_day")
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.card_id} on {self.day}"

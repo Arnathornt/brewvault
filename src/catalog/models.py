@@ -26,3 +26,12 @@ class Card(models.Model):
 
     def __str__(self) -> str:
         return f"{self.name} ({self.set_code} {self.collector_number})"
+
+
+class CatalogLoad(models.Model):
+    """One load of cards and prices that finished (ADR 0018)."""
+
+    loaded_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self) -> str:
+        return f"Catalog load of {self.loaded_at}"

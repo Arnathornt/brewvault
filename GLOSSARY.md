@@ -15,6 +15,7 @@ Use these words in code, tests, issues and UI.
 | **Import** | Adding the copies listed in a CSV export from another app (ManaBox today). It never removes or edits copies. |
 | **Current price** | Latest price of a card. |
 | **Price snapshot** | Price of an owned card on a given day. |
+| **Catalog load** | One load of cards and current prices into the catalog. |
 | **Theoretical deck** | A list of cards that moves nothing (F3). |
 | **Active deck** | A deck that has been built physically (F3). |
 | **Proxy** | A stand-in card. It is not part of the collection or of its value (F3). |

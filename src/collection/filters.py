@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from enum import StrEnum
 from typing import assert_never
+from uuid import UUID
 
 from django.db.models import Q
 
@@ -21,6 +22,11 @@ class ColorMode(StrEnum):
     EXACT = "exact"
     INCLUDING = "including"
     AT_MOST = "at_most"
+
+
+@dataclass(frozen=True)
+class CardIs:
+    card_id: UUID
 
 
 @dataclass(frozen=True)
@@ -61,13 +67,22 @@ class LocationIs:
 
 
 Condition = (
-    NameContains | ColorsMatch | TypeHasWords | RarityIn | SetIs | ManaValueBetween | LocationIs
+    CardIs
+    | NameContains
+    | ColorsMatch
+    | TypeHasWords
+    | RarityIn
+    | SetIs
+    | ManaValueBetween
+    | LocationIs
 )
 
 
 def to_q(condition: Condition) -> Q:
     """The condition as a filter on `Copy`."""
     match condition:
+        case CardIs(card_id):
+            return Q(card_id=card_id)
         case NameContains(text):
             return Q(card__name__icontains=text)
         case RarityIn(rarities):
