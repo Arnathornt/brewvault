@@ -7,6 +7,8 @@ from uuid import UUID
 
 from django.db import connection, transaction
 
+from catalog.models import Card
+
 
 @dataclass(frozen=True)
 class CardData:
@@ -75,3 +77,9 @@ def load_cards(cards: Iterable[CardData]) -> LoadResult:
         (missing,) = cursor.fetchone()
         cursor.execute("DROP TABLE staging_card")
     return LoadResult(new=new, changed=changed, missing=missing)
+
+
+def missing_cards(ids: Iterable[UUID]) -> set[UUID]:
+    """The given IDs that are not in the catalog."""
+    wanted = set(ids)
+    return wanted - set(Card.objects.filter(pk__in=wanted).values_list("pk", flat=True))
