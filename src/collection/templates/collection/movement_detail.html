@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+
+{% block title %}Movement {{ movement.pk }} · brewvault{% endblock %}
+
+{% block content %}
+<h1>Movement {{ movement.pk }}</h1>
+
+<p>{{ movement.created_at|date:"Y-m-d H:i" }} UTC.
+  {% if movement.undoes_id %}Undoes <a href="{% url 'collection:movement-detail' movement.undoes_id %}">movement {{ movement.undoes_id }}</a>.{% endif %}
+  <a href="{% url 'collection:history' %}">Back to the history</a>
+</p>
+
+<table>
+  <caption>Cards moved</caption>
+  <thead>
+    <tr>
+      <th scope="col">Name</th>
+      <th scope="col">Set</th>
+      <th scope="col">Number</th>
+      <th scope="col">Finish</th>
+      <th scope="col">Language</th>
+      <th scope="col">Condition</th>
+      <th scope="col">From</th>
+      <th scope="col">To</th>
+      <th scope="col">Copies</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for row in page %}
+    <tr>
+      <th scope="row">{{ row.name }}</th>
+      <td>{{ row.set_code|upper }}</td>
+      <td>{{ row.collector_number }}</td>
+      <td>{{ row.copy__finish }}</td>
+      <td>{{ row.copy__language }}</td>
+      <td>{{ row.copy__condition }}</td>
+      <td>{{ row.from_name }}</td>
+      <td>{{ row.to_name }}</td>
+      <td>x{{ row.quantity }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+{% if page.has_other_pages %}
+<nav aria-label="Pages">
+  {% if page.has_previous %}<a href="?page={{ page.previous_page_number }}">Previous</a>{% endif %}
+  <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+  {% if page.has_next %}<a href="?page={{ page.next_page_number }}">Next</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

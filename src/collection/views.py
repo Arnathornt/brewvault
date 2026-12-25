@@ -14,18 +14,25 @@ from collection.services import (
     ConfirmationRequired,
     LocationNameError,
     MoveError,
+    UndoError,
     UnknownCards,
     count_copies,
     create_location,
     find_location,
+    find_movement,
     import_copies,
     list_copies,
     list_locations,
+    list_moved_copies,
+    list_movements,
     move_copies,
+    movement_routes,
     rename_location,
+    undo_movement,
 )
 
 _ROWS_PER_PAGE = 100
+_MOVEMENTS_PER_PAGE = 50
 
 
 @require_GET
@@ -90,6 +97,47 @@ def _move_fields(request: HttpRequest, row: dict[str, Any]) -> dict[str, Any]:
             f"{row['finish']}, {row['language']}, {row['condition']}, in {row['location_name']}"
         ),
     }
+
+
+@require_GET
+def history(request: HttpRequest) -> HttpResponse:
+    return _render_history(request)
+
+
+@require_GET
+def movement_detail(request: HttpRequest, movement_id: int) -> HttpResponse:
+    movement = find_movement(movement_id)
+    if movement is None:
+        raise Http404("There is no such movement")
+    page = Paginator(list_moved_copies(movement.pk), _ROWS_PER_PAGE).get_page(
+        request.GET.get("page")
+    )
+    context = {"movement": movement, "page": page}
+    return render(request, "collection/movement_detail.html", context)
+
+
+@require_POST
+def movement_undo(request: HttpRequest, movement_id: int) -> HttpResponse:
+    if find_movement(movement_id) is None:
+        raise Http404("There is no such movement")
+    try:
+        moved = undo_movement(movement_id)
+    except UndoError as error:
+        return _render_history(request, str(error))
+    copies = "copy" if moved == 1 else "copies"
+    messages.success(request, f"{moved} {copies} moved back.")
+    return redirect("collection:history")
+
+
+def _render_history(request: HttpRequest, error: str = "") -> HttpResponse:
+    page = Paginator(list_movements(), _MOVEMENTS_PER_PAGE).get_page(request.GET.get("page"))
+    routes = movement_routes(movement.pk for movement in page)
+    context = {
+        "page": page,
+        "rows": [(movement, routes.get(movement.pk, [])) for movement in page],
+        "error": error,
+    }
+    return render(request, "collection/history.html", context, status=422 if error else 200)
 
 
 @require_http_methods(["GET", "POST"])

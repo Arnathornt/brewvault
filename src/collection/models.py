@@ -54,6 +54,10 @@ class Movement(models.Model):
     """One change of location for one or more copies (ADR 0017)."""
 
     created_at = models.DateTimeField(auto_now_add=True)
+    # Set on an undo. One-to-one, so the database refuses a second undo of the same movement.
+    undoes = models.OneToOneField(
+        "self", on_delete=models.PROTECT, null=True, related_name="undone_by"
+    )
 
     def __str__(self) -> str:
         return f"Movement {self.pk}"
