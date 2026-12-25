@@ -41,10 +41,13 @@ class UnknownCards(Exception):
 
 
 class ConfirmationRequired(Exception):
-    def __init__(self, *, imports_before: int, owned: int, total: int) -> None:
+    def __init__(
+        self, *, imports_before: int, last_import: Import | None, owned: int, total: int
+    ) -> None:
         super().__init__("The import needs confirmation")
         self.imports_before = imports_before  # earlier imports of this same file
         self.already_imported = imports_before > 0
+        self.last_import = last_import  # of this same file
         self.owned = owned  # copies of the file that match copies already in the collection
         self.total = total
 
@@ -74,7 +77,12 @@ def import_copies(
         if not confirmed or used_up:
             owned = _count_owned(rows)
             if previous or owned >= total * _OVERLAP_WARNING:
-                raise ConfirmationRequired(imports_before=previous, owned=owned, total=total)
+                raise ConfirmationRequired(
+                    imports_before=previous,
+                    last_import=Import.objects.filter(sha256=sha256).order_by("-id").first(),
+                    owned=owned,
+                    total=total,
+                )
 
         names = list(dict.fromkeys(row.location for row in rows))
         locations = {

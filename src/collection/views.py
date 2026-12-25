@@ -36,7 +36,7 @@ def import_new(request: HttpRequest) -> HttpResponse:
                 form.add_error("file", "Nothing was imported: some cards are not in the catalog.")
                 context["unknown"] = error.rows
             except ConfirmationRequired as warning:
-                form.add_error("file", "Nothing was imported yet: confirm to go on.")
+                form.add_error("file", "This upload added nothing. Confirm to add the copies.")
                 context["warning"] = warning
                 context["sha256"] = sha256
     else:
@@ -46,4 +46,4 @@ def import_new(request: HttpRequest) -> HttpResponse:
 
 
 def _number(value: str | None) -> int | None:
-    return int(value) if value and value.isascii() and value.isdigit() else None
+    return int(value) if value and value.isascii() and value.isdigit() and len(value) <= 9 else None

@@ -296,3 +296,20 @@ def test_a_confirmation_sent_twice_imports_once(client: Client, catalog: None) -
     assert (first.status_code, second.status_code) == (200, 422)
     assert stored() == (4, 1, 2)
     assert 'name="imports_before" value="2"' in second.content.decode()
+
+
+def test_the_repeated_file_warning_says_what_was_already_added(
+    client: Client, catalog: None
+) -> None:
+    client.post("/imports/new/", {"file": upload(1)})
+
+    body = client.post("/imports/new/", {"file": upload(1)}).content.decode()
+
+    assert "This file was already imported: 2 copies were added on" in body
+    assert "Nothing was imported yet" not in body
+
+
+def test_an_absurd_import_number_is_ignored(client: Client, catalog: None) -> None:
+    response = client.post("/imports/new/", {"file": upload(1), "imports_before": "9" * 5000})
+
+    assert response.status_code == 200

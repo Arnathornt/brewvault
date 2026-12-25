@@ -36,7 +36,7 @@
 
   {% if warning %}
   <ul>
-    {% if warning.already_imported %}<li>This file was already imported.</li>{% endif %}
+    {% if warning.last_import %}<li>This file was already imported: {{ warning.last_import.copy_count }} cop{{ warning.last_import.copy_count|pluralize:"y was,ies were" }} added on {{ warning.last_import.created_at|date:"Y-m-d H:i" }} UTC.</li>{% endif %}
     {% if warning.owned %}<li>{{ warning.owned }} of the {{ warning.total }} copies in the file match copies you already own.</li>{% endif %}
   </ul>
   <input type="hidden" name="imports_before" value="{{ warning.imports_before }}">
