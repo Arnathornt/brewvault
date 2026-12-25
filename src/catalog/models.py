@@ -21,7 +21,7 @@ class Card(models.Model):
     price_usd_etched = models.DecimalField(max_digits=10, decimal_places=2, null=True)
     price_eur = models.DecimalField(max_digits=10, decimal_places=2, null=True)
     price_eur_foil = models.DecimalField(max_digits=10, decimal_places=2, null=True)
-    # When a load first did not find the card. Its prices are old while this is set (ADR 0015).
+    # When a load first did not find the card. Its prices are old while this is set (ADR 0016).
     missing_since = models.DateTimeField(null=True)
 
     def __str__(self) -> str:

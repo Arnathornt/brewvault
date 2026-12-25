@@ -44,7 +44,7 @@ _UPDATED = [column for column in _COLUMNS if column != "scryfall_id"]
 _ALL = ", ".join(_COLUMNS)
 
 # Rows that did not change are skipped, so PostgreSQL writes no new version of them (ADR 0010).
-# A card that returns is updated even with the same data, to clear `missing_since` (ADR 0015).
+# A card that returns is updated even with the same data, to clear `missing_since` (ADR 0016).
 # `old` is empty for inserted rows (RETURNING old, PostgreSQL 18).
 _UPSERT = f"""
     WITH upserted AS (
@@ -63,7 +63,7 @@ _UPSERT = f"""
 
 _NOT_IN_LOAD = "NOT EXISTS (SELECT 1 FROM staging_card WHERE scryfall_id = card.scryfall_id)"
 
-# Only the first time, so the date stays and the row is not rewritten on every load (ADR 0015).
+# Only the first time, so the date stays and the row is not rewritten on every load (ADR 0016).
 _MARK_MISSING = f"""
     UPDATE catalog_card AS card SET missing_since = now()
     WHERE missing_since IS NULL AND {_NOT_IN_LOAD}
