@@ -13,8 +13,8 @@ class Command(BaseCommand):
             result = take_price_snapshot()
         except SnapshotError as error:
             raise CommandError(
-                f"{error} Load the catalog first: refresh_catalog, "
-                "or load_sample_catalog for made-up cards."
+                f"{error} Load the catalog first with refresh_catalog. Use load_sample_catalog "
+                "only if every card in the database is made up."
             ) from error
         cards = "card" if result.cards == 1 else "cards"
         self.stdout.write(
