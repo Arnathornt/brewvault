@@ -2,7 +2,8 @@
 
 from collections import Counter
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, fields
+from datetime import date, timedelta
 from typing import Any
 from uuid import UUID
 
@@ -21,13 +22,24 @@ from django.db.models import (
     QuerySet,
     When,
 )
+from django.utils import timezone
 
-from catalog.services import missing_cards
+from catalog.services import CardPrices, current_prices, last_load_at, missing_cards
 from collection.filters import Condition, to_q
-from collection.models import Copy, Finish, Import, Location, MovedCopy, Movement
+from collection.models import (
+    Copy,
+    Finish,
+    Import,
+    Location,
+    MovedCopy,
+    Movement,
+    PriceSnapshot,
+)
 
 # The import asks for confirmation when this share of the file is already owned (ADR 0011).
 _OVERLAP_WARNING = 0.5
+# A snapshot of prices loaded longer ago than this is refused (ADR 0018).
+_MAX_PRICE_AGE = timedelta(hours=24)
 
 
 @dataclass(frozen=True)
@@ -70,6 +82,17 @@ class LocationSummary:
     id: int
     name: str
     copies: int
+
+
+@dataclass(frozen=True)
+class SnapshotResult:
+    day: date
+    cards: int  # owned cards whose prices were stored
+    missing: int  # owned cards skipped because their prices are old (ADR 0016)
+
+
+class SnapshotError(Exception):
+    """The snapshot cannot be taken. The message is shown to the user."""
 
 
 class MoveError(Exception):
@@ -343,6 +366,36 @@ def rename_location(location_id: int, name: str) -> None:
     if Location.objects.exclude(pk=location_id).filter(name=name).exists():
         raise _name_in_use(name)
     Location.objects.filter(pk=location_id).update(name=name)
+
+
+def take_price_snapshot() -> SnapshotResult:
+    """Store today's prices of every owned card. Running it again replaces them (ADR 0005)."""
+    loaded_at = last_load_at()
+    if loaded_at is None:
+        raise SnapshotError("The catalog has never been loaded.")
+    now = timezone.now()
+    if now - loaded_at > _MAX_PRICE_AGE:
+        raise SnapshotError(
+            f"The prices were loaded more than 24 hours ago, on {loaded_at:%Y-%m-%d %H:%M} UTC."
+        )
+
+    owned = set(Copy.objects.values_list("card_id", flat=True).distinct())
+    prices = current_prices(owned)
+    PriceSnapshot.objects.bulk_create(
+        [
+            PriceSnapshot(card_id=card_id, day=now.date(), **asdict(card_prices))
+            for card_id, card_prices in prices.items()
+        ],
+        update_conflicts=True,
+        unique_fields=["card", "day"],
+        update_fields=[field.name for field in fields(CardPrices)],
+    )
+    return SnapshotResult(day=now.date(), cards=len(prices), missing=len(owned) - len(prices))
+
+
+def price_history(card_id: UUID) -> QuerySet[PriceSnapshot]:
+    """The snapshots of one card, newest first."""
+    return PriceSnapshot.objects.none()  # not written yet
 
 
 def list_copies(conditions: list[Condition]) -> QuerySet[Copy, Any]:

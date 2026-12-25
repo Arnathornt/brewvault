@@ -2,12 +2,14 @@
 
 from collections.abc import Iterable
 from dataclasses import dataclass, fields
+from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
 from django.db import connection, transaction
+from django.db.models import Max
 
-from catalog.models import Card
+from catalog.models import Card, CatalogLoad
 
 
 @dataclass(frozen=True)
@@ -25,6 +27,17 @@ class CardData:
     set_code: str
     set_name: str
     collector_number: str
+    price_usd: Decimal | None
+    price_usd_foil: Decimal | None
+    price_usd_etched: Decimal | None
+    price_eur: Decimal | None
+    price_eur_foil: Decimal | None
+
+
+@dataclass(frozen=True)
+class CardPrices:
+    """The current prices of a card. The field names are the column names of `Card`."""
+
     price_usd: Decimal | None
     price_usd_foil: Decimal | None
     price_usd_etched: Decimal | None
@@ -85,7 +98,25 @@ def load_cards(cards: Iterable[CardData]) -> LoadResult:
         cursor.execute(_COUNT_MISSING)
         (missing,) = cursor.fetchone()
         cursor.execute("DROP TABLE staging_card")
+        CatalogLoad.objects.create()
     return LoadResult(new=new, changed=changed, missing=missing)
+
+
+def last_load_at() -> datetime | None:
+    """When the last load that finished was made, or None if there is none."""
+    latest: datetime | None = CatalogLoad.objects.aggregate(latest=Max("loaded_at"))["latest"]
+    return latest
+
+
+def current_prices(ids: Iterable[UUID]) -> dict[UUID, CardPrices]:
+    """The prices of the given cards. Cards with old prices are left out (ADR 0016)."""
+    names = [field.name for field in fields(CardPrices)]
+    cards = Card.objects.filter(pk__in=set(ids), missing_since__isnull=True)
+    return {pk: CardPrices(*prices) for pk, *prices in cards.values_list("pk", *names)}
+
+
+def find_card(scryfall_id: UUID) -> Card | None:
+    return Card.objects.filter(pk=scryfall_id).first()
 
 
 def missing_cards(ids: Iterable[UUID]) -> set[UUID]:

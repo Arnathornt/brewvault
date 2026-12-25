@@ -5,7 +5,8 @@ A self-hosted manager for a Magic: The Gathering card collection that will grow 
 
 **Status:** phase F1a in progress. The card catalog and its current prices can be loaded, a ManaBox export
 can be imported from the browser, and the copies can be listed, filtered and moved between locations. Moves are
-recorded and can be undone. Price snapshots are not there yet.
+recorded and can be undone. Price snapshots can be taken by hand, and each card has a page with its price
+history.
 
 This is also a learning project focused on backend engineering: PostgreSQL first, then background jobs,
 observability and Kubernetes. Every structural decision is recorded as an ADR.
@@ -55,6 +56,11 @@ make check            # lint, types, module boundaries and tests
 Both use port 8000, so run one at a time. The data of this Local environment is not kept
 ([ADR 0014](docs/adr/0014-local-develop-production.md)). For real cards and prices instead of the made-up
 ones, run `make refresh-catalog` (about 56 MB from Scryfall).
+
+To keep a price history, run `make snapshot`. It stores today's prices of the cards you own, and running it
+again the same day replaces them. It refuses if the catalog was loaded more than 24 hours before, so load it
+first (`make refresh-catalog`, or `make sample` with made-up cards). Follow a card name at `/copies/` to see
+its history.
 
 To import your collection, export it as CSV from ManaBox and upload it at `/imports/new/`. Importing only adds
 copies, so later exports should contain only the new cards.
