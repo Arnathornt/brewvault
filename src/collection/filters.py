@@ -82,8 +82,18 @@ def to_q(condition: Condition) -> Q:
             if maximum is not None:
                 q &= Q(card__mana_value__lte=maximum)
             return q
-        case ColorsMatch():
-            raise NotImplementedError("Exercise 2")
+        case ColorsMatch(colors, mode):
+            colorList = list(colors)
+            q = Q()
+            if not colorList:
+                return Q(card__colors__contained_by=[])
+            if mode == ColorMode.AT_MOST:
+                q &= Q(card__colors__contained_by=colorList)
+            if mode == ColorMode.INCLUDING:
+                q &= Q(card__colors__contains=colorList)
+            if mode == ColorMode.EXACT:
+                q &= Q(card__colors__contained_by=colorList) & Q(card__colors__contains=colorList)
+            return q
         case TypeHasWords():
             raise NotImplementedError("Exercise 3")
         case _:
