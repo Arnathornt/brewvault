@@ -35,7 +35,7 @@ class CardData:
 @dataclass(frozen=True)
 class LoadResult:
     new: int
-    changed: int
+    changed: int  # includes cards that returned after being missing
     missing: int  # stored cards that were not in this load; they are kept
 
 
@@ -44,24 +44,32 @@ _UPDATED = [column for column in _COLUMNS if column != "scryfall_id"]
 _ALL = ", ".join(_COLUMNS)
 
 # Rows that did not change are skipped, so PostgreSQL writes no new version of them (ADR 0010).
+# A card that returns is updated even with the same data, to clear `missing_since` (ADR 0015).
 # `old` is empty for inserted rows (RETURNING old, PostgreSQL 18).
 _UPSERT = f"""
     WITH upserted AS (
         INSERT INTO catalog_card AS card ({_ALL})
         SELECT {_ALL} FROM staging_card
         ON CONFLICT (scryfall_id) DO UPDATE
-        SET {", ".join(f"{column} = EXCLUDED.{column}" for column in _UPDATED)}
-        WHERE ({", ".join(f"card.{column}" for column in _UPDATED)})
+        SET {", ".join(f"{column} = EXCLUDED.{column}" for column in _UPDATED)},
+            missing_since = NULL
+        WHERE card.missing_since IS NOT NULL
+            OR ({", ".join(f"card.{column}" for column in _UPDATED)})
             IS DISTINCT FROM ({", ".join(f"EXCLUDED.{column}" for column in _UPDATED)})
         RETURNING old.scryfall_id IS NULL AS is_new
     )
     SELECT count(*) FILTER (WHERE is_new), count(*) FILTER (WHERE NOT is_new) FROM upserted
 """
 
-_MISSING = """
-    SELECT count(*) FROM catalog_card AS card
-    WHERE NOT EXISTS (SELECT 1 FROM staging_card WHERE scryfall_id = card.scryfall_id)
+_NOT_IN_LOAD = "NOT EXISTS (SELECT 1 FROM staging_card WHERE scryfall_id = card.scryfall_id)"
+
+# Only the first time, so the date stays and the row is not rewritten on every load (ADR 0015).
+_MARK_MISSING = f"""
+    UPDATE catalog_card AS card SET missing_since = now()
+    WHERE missing_since IS NULL AND {_NOT_IN_LOAD}
 """
+
+_COUNT_MISSING = f"SELECT count(*) FROM catalog_card AS card WHERE {_NOT_IN_LOAD}"
 
 
 def load_cards(cards: Iterable[CardData]) -> LoadResult:
@@ -73,7 +81,8 @@ def load_cards(cards: Iterable[CardData]) -> LoadResult:
                 copy.write_row([getattr(card, column) for column in _COLUMNS])
         cursor.execute(_UPSERT)
         new, changed = cursor.fetchone()
-        cursor.execute(_MISSING)
+        cursor.execute(_MARK_MISSING)
+        cursor.execute(_COUNT_MISSING)
         (missing,) = cursor.fetchone()
         cursor.execute("DROP TABLE staging_card")
     return LoadResult(new=new, changed=changed, missing=missing)
