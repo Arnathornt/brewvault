@@ -75,8 +75,13 @@ def to_q(condition: Condition) -> Q:
             return Q(card__set_code=code)
         case LocationIs(location_id):
             return Q(location_id=location_id)
-        case ManaValueBetween():
-            raise NotImplementedError("Exercise 1")
+        case ManaValueBetween(minimum, maximum):
+            q = Q()
+            if minimum is not None:
+                q &= Q(card__mana_value__gte=minimum)
+            if maximum is not None:
+                q &= Q(card__mana_value__lte=maximum)
+            return q
         case ColorsMatch():
             raise NotImplementedError("Exercise 2")
         case TypeHasWords():
