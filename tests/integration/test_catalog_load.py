@@ -10,10 +10,11 @@ from uuid import UUID
 import pytest
 from django.core.management import CommandError, call_command
 from django.db import DataError
+from django.utils import timezone
 
 from catalog.models import Card
 from catalog.scryfall import ScryfallError
-from catalog.services import CardData, LoadResult, load_cards
+from catalog.services import CardData, LoadResult, last_load_at, load_cards
 
 pytestmark = pytest.mark.django_db
 
@@ -203,3 +204,23 @@ def test_the_command_reports_a_failed_download() -> None:
         pytest.raises(CommandError, match="Scryfall is down"),
     ):
         call_command("refresh_catalog")
+
+
+def test_a_load_records_when_it_happened() -> None:
+    assert last_load_at() is None
+
+    before = timezone.now()
+    load_cards([card(1)])
+
+    loaded_at = last_load_at()
+    assert loaded_at is not None
+    assert before <= loaded_at <= timezone.now()
+
+
+def test_a_failed_load_is_not_recorded() -> None:
+    repeated = dataclasses.replace(card(1), name="Another name")
+
+    with pytest.raises(Exception, match="second time"):
+        load_cards([card(1), repeated])
+
+    assert last_load_at() is None
