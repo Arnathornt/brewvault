@@ -51,7 +51,8 @@ the same object.
 
 ## Other import formats (not scheduled)
 
-No other app has been chosen or its format studied. What we keep in mind until then:
+In a later phase the user selects the format when importing. Before that, we research the export formats of
+current apps. No other app has been chosen or its format studied. What we keep in mind until then:
 
 - Each format has its own reader, which turns a file into the same rows (`ImportRow`). The import rules work on
   those rows, so they stay the same once every row has a Scryfall ID. `collection/manabox.py` is the only reader
