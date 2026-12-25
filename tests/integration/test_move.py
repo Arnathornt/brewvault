@@ -323,3 +323,12 @@ def test_the_form_rejects_a_row_from_an_old_list(client: Client) -> None:
     assert where(copies) == ["Deck", "Deck"]
     checkbox = re.search(rf'<input[^>]*value="{row_value(copies)}"[^>]*>', body)
     assert checkbox and "checked" not in checkbox.group()
+
+
+def test_a_move_error_is_at_the_top_of_the_page(client: Client) -> None:
+    add()
+
+    _, body = move(client, [], new_location="Deck")
+
+    # Below the filter form it was off screen, and the move looked like it did nothing.
+    assert body.index("No copies are selected") < body.index('<form method="get"')

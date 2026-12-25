@@ -5,6 +5,9 @@
 {% block content %}
 <h1>Copies</h1>
 
+{# Above the filters: after a move, the page loads at the top. #}
+{{ move_form.non_field_errors }}
+
 <form method="get" action="{% url 'collection:copy-list' %}">
   {% for field in form %}
   <div>{{ field.as_field_group }}</div>
@@ -12,8 +15,6 @@
   <button type="submit">Search</button>
   <a href="{% url 'collection:copy-list' %}">Clear filters</a>
 </form>
-
-{{ move_form.non_field_errors }}
 
 {% if page %}
 <p>{{ total }} cop{{ total|pluralize:"y,ies" }} found.</p>
