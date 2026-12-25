@@ -3,8 +3,8 @@
 A self-hosted manager for a Magic: The Gathering card collection that will grow into a deck lab.
 *Vault* is the collection; *brew* is a deck of your own.
 
-**Status:** phase F1a in progress. The card catalog and its current prices can be loaded, and a ManaBox
-export can be imported from the browser.
+**Status:** phase F1a in progress. The card catalog and its current prices can be loaded, a ManaBox export
+can be imported from the browser, and the copies can be listed and filtered.
 
 This is also a learning project focused on backend engineering: PostgreSQL first, then background jobs,
 observability and Kubernetes. Every structural decision is recorded as an ADR.
@@ -38,7 +38,7 @@ The whole application, from its own image:
 
 ```sh
 make up               # database and application, http://127.0.0.1:8000/imports/new/
-make sample           # made-up cards; then upload tests/fixtures/sample-manabox.csv
+make sample           # made-up cards; upload tests/fixtures/sample-manabox.csv, then open /copies/
 make down             # stop, and DELETE the data
 ```
 

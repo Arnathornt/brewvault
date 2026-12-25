@@ -1,13 +1,35 @@
 import hashlib
 from typing import Any
 
+from django.core.paginator import Paginator
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import render
-from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_GET, require_http_methods
 
-from collection.forms import ImportForm
+from collection.forms import FilterForm, ImportForm
 from collection.manabox import ManaBoxError, read_export
-from collection.services import ConfirmationRequired, UnknownCards, import_copies
+from collection.services import (
+    ConfirmationRequired,
+    UnknownCards,
+    count_copies,
+    import_copies,
+    list_copies,
+)
+
+_ROWS_PER_PAGE = 100
+
+
+@require_GET
+def copy_list(request: HttpRequest) -> HttpResponse:
+    form = FilterForm(request.GET)
+    context: dict[str, Any] = {"form": form}
+    if form.is_valid():
+        conditions = form.conditions()
+        paginator = Paginator(list_copies(conditions), _ROWS_PER_PAGE)
+        context["page"] = paginator.get_page(request.GET.get("page"))
+        context["total"] = count_copies(conditions)
+        context["filtered"] = bool(conditions)
+    return render(request, "collection/copy_list.html", context, status=422 if form.errors else 200)
 
 
 @require_http_methods(["GET", "POST"])

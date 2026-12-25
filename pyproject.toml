@@ -55,6 +55,6 @@ layers = ["config", "collection", "catalog"]
 [[tool.importlinter.contracts]]
 name = "Only the public interface of catalog is used from outside (ADR 0001)"
 type = "protected"
-# ADR 0001 lets the card filter query join catalog.models: add it to ignored_imports when it exists.
+# The card filter joins Card through the foreign key of Copy (ADR 0001), so it imports no model.
 protected_modules = ["catalog.models", "catalog.scryfall"]
 allowed_importers = ["catalog"]

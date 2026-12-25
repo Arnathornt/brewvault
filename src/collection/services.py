@@ -2,13 +2,15 @@
 
 from collections import Counter
 from dataclasses import dataclass
+from typing import Any
 from uuid import UUID
 
 from django.db import connection, transaction
-from django.db.models import Count
+from django.db.models import BooleanField, Case, Count, ExpressionWrapper, F, Max, Q, QuerySet, When
 
 from catalog.services import missing_cards
-from collection.models import Copy, Import, Location
+from collection.filters import Condition, to_q
+from collection.models import Copy, Finish, Import, Location
 
 # The import asks for confirmation when this share of the file is already owned (ADR 0011).
 _OVERLAP_WARNING = 0.5
@@ -106,6 +108,75 @@ def import_copies(
             for _ in range(row.quantity)
         )
     return ImportResult(copies=total, new_locations=new_names)
+
+
+def list_copies(conditions: list[Condition]) -> QuerySet[Copy, Any]:
+    """The copies that match every condition, with identical ones in a location as one row."""
+    return (
+        _matching(conditions)
+        # The fields of `values` become the GROUP BY of the count.
+        .values(
+            "card_id",
+            "finish",
+            "language",
+            "condition",
+            "location_id",
+            name=F("card__name"),
+            set_code=F("card__set_code"),
+            collector_number=F("card__collector_number"),
+            location_name=F("location__name"),
+        )
+        .annotate(
+            quantity=Count("id"),
+            # Each finish has its own price, and there is no EUR price for etched (ADR 0010).
+            price_eur=Case(
+                When(finish=Finish.NORMAL, then=F("card__price_eur")),
+                When(finish=Finish.FOIL, then=F("card__price_eur_foil")),
+            ),
+            price_usd=Case(
+                When(finish=Finish.NORMAL, then=F("card__price_usd")),
+                When(finish=Finish.FOIL, then=F("card__price_usd_foil")),
+                When(finish=Finish.ETCHED, then=F("card__price_usd_etched")),
+            ),
+            price_is_old=ExpressionWrapper(
+                Q(card__missing_since__isnull=False), output_field=BooleanField()
+            ),
+        )
+        # It ends with every grouping field: with ties, pages could repeat or skip rows.
+        .order_by(
+            "name",
+            "set_code",
+            "collector_number",
+            "card_id",
+            "finish",
+            "language",
+            "condition",
+            "location_name",
+            "location_id",
+        )
+    )
+
+
+def count_copies(conditions: list[Condition]) -> int:
+    return _matching(conditions).count()
+
+
+def owned_sets() -> list[tuple[str, str]]:
+    """Code and name of every set with at least one owned copy, ordered by name."""
+    # One name per code: a card that is missing from the catalog can keep an old name (ADR 0016).
+    sets = Copy.objects.values_list("card__set_code").annotate(name=Max("card__set_name"))
+    return list(sets.order_by("name", "card__set_code"))
+
+
+def all_locations() -> list[tuple[int, str]]:
+    return list(Location.objects.values_list("id", "name").order_by("name"))
+
+
+def _matching(conditions: list[Condition]) -> QuerySet[Copy]:
+    copies = Copy.objects.all()
+    for condition in conditions:
+        copies = copies.filter(to_q(condition))
+    return copies
 
 
 def _count_owned(rows: list[ImportRow]) -> int:

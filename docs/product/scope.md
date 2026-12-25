@@ -18,6 +18,10 @@ ManaBox is the first import format, not the only one: CSV exports from other app
   at least half of its copies are already owned. Every copy remembers its origin.
 - Purchase price, misprint and altered are not stored; the import says how many copies had them.
 - Unlimited locations. Moving means: filter, select several copies, choose the destination.
+- Filters behave like [Scryfall's advanced search](https://scryfall.com/advanced) where both have the filter.
+  Colours match *exactly* (default), *including* or *at most* the ticked ones; colourless means no colour.
+  Known difference: Scryfall matches each face of a two-faced card on its own, and brewvault merges the
+  colours of both faces. Matching it needs colours stored per face.
 - Every movement is recorded. Any of them can be undone while its copies are still where it left them.
 - Current price for every card. A manual command stores today's snapshot for owned cards; gaps are accepted.
 - Prices come from the English printing (in a spot check of four cards, other languages had none). USD and
@@ -35,7 +39,7 @@ app warns and asks what to do.
 | Phase | Contents |
 |---|---|
 | F1a Organise | Import, locations, bulk move, history and undo, current price and snapshot. Filters: name, colour, type and subtype, rarity, set, mana value, location |
-| F1b Complete | Manual add and edit, price range filter, oracle tags, importing a single box from a CSV, drag and drop |
+| F1b Complete | Manual add and edit, price range, commander colour and rules text filters, oracle tags, importing a single box from a CSV, drag and drop |
 | F2 Production | Develop and Production environments, real import, daily ingestion, price charts, alerts |
 | F3a Decks / F3b Consistency | Theoretical and active decks / Monte Carlo simulation |
 | F4 Lab / F5 Scale | Batches of Forge games / Kubernetes jobs |
@@ -48,6 +52,9 @@ imported in F2.
 
 Filters are modelled as a query object (a list of conditions), so a future Scryfall-syntax parser can produce
 the same object.
+
+The commander and rules text filters need Scryfall's `color_identity` and `oracle_text`, which are not stored:
+new columns in `Card` and a catalog load.
 
 ## Other import formats (not scheduled)
 
