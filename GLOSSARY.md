@@ -9,10 +9,10 @@ Use these words in code, tests, issues and UI.
 | **Finish** | `normal`, `foil` or `etched`. Copies with different finishes are not interchangeable. |
 | **Condition** | Physical state of a copy. |
 | **Language** | Printed language of a copy. It does not affect the price shown. |
-| **Origin** | How a copy entered the collection: ManaBox import or added by hand. |
+| **Origin** | How a copy entered the collection: an import or added by hand. |
 | **Location** | A user-defined place where copies are kept (a box, a binder, a built deck). |
 | **Movement** | A recorded change of location for one or more copies. It can be undone. |
-| **Import** | Adding the copies listed in a ManaBox CSV export. It never removes or edits copies. |
+| **Import** | Adding the copies listed in a CSV export from another app (ManaBox today). It never removes or edits copies. |
 | **Current price** | Latest price of a card. |
 | **Price snapshot** | Price of an owned card on a given day. |
 | **Theoretical deck** | A list of cards that moves nothing (F3). |

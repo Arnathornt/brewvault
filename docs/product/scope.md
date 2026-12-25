@@ -12,6 +12,8 @@ more than 3,000 cards and is used once or twice a week.
 
 **brewvault is the source of truth. ManaBox is only the scanner.**
 
+ManaBox is the first import format, not the only one: CSV exports from other apps must be possible later.
+
 - Import only adds copies. It never removes or changes them. It warns when a file was already imported, or when
   at least half of its copies are already owned. Every copy remembers its origin.
 - Purchase price, misprint and altered are not stored; the import says how many copies had them.
@@ -37,7 +39,7 @@ app warns and asks what to do.
 | F2 Production | Develop and Production environments, real import, daily ingestion, price charts, alerts |
 | F3a Decks / F3b Consistency | Theoretical and active decks / Monte Carlo simulation |
 | F4 Lab / F5 Scale | Batches of Forge games / Kubernetes jobs |
-| Optional | Own card scanner, LLM assistant, Scryfall search syntax |
+| Optional | Import from other apps, own card scanner, LLM assistant, Scryfall search syntax |
 
 Each phase must be useful on its own, except that real use starts in F2
 ([ADR 0014](../adr/0014-local-develop-production.md)). F1a is done when, with made-up data in Local, cards are
@@ -46,6 +48,21 @@ imported in F2.
 
 Filters are modelled as a query object (a list of conditions), so a future Scryfall-syntax parser can produce
 the same object.
+
+## Other import formats (not scheduled)
+
+In a later phase the user selects the format when importing. Before that, we research the export formats of
+current apps. No other app has been chosen or its format studied. What we keep in mind until then:
+
+- Each format has its own reader, which turns a file into the same rows (`ImportRow`). The import rules work on
+  those rows, so they stay the same once every row has a Scryfall ID. `collection/manabox.py` is the only reader
+  today.
+- ManaBox gives a Scryfall ID per row. A format without it needs another way to find the card, and a way to
+  handle rows that match no card or several. Where that happens is not designed, and may change the import rules
+  and page.
+- Finish, condition, language and location may be named differently or be missing. Every reader must translate
+  to the values already stored, which today are ManaBox's: the overlap warning compares them exactly.
+- An import does not record which format it came from. Adding that comes with the second format.
 
 ## External data
 
