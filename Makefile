@@ -30,7 +30,8 @@ test-integration:  ## against a real PostgreSQL in Docker
 test-db-down:
 	docker compose -f compose.test.yml down -v
 
-db-up:  ## only the Local database, for `make run`
+db-up:  ## only the Local database, for `make run`; stops the application and keeps the data
+	docker compose stop app
 	docker compose up -d --wait db
 
 up:  ## the whole Local stack, with the application built into its image

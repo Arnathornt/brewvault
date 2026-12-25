@@ -25,4 +25,6 @@ jobs:
       - run: uv sync --locked
       - run: make check
       - run: make up  # the image builds and the application becomes healthy
+      - run: docker compose logs
+        if: failure()
       - run: make audit
