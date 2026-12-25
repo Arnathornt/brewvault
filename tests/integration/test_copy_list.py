@@ -1,0 +1,345 @@
+"""The collection list and its filters: the query object and the page at /copies/."""
+
+from collections.abc import Sequence
+from decimal import Decimal
+from typing import Any
+from uuid import UUID
+
+import pytest
+from collection.filters import (
+    ColorMode,
+    ColorsMatch,
+    Condition,
+    LocationIs,
+    ManaValueBetween,
+    NameContains,
+    RarityIn,
+    SetIs,
+    TypeHasWords,
+)
+from django.test import Client
+
+from catalog.services import CardData, load_cards
+from collection.models import Copy, Location
+from collection.services import count_copies, list_copies
+
+pytestmark = pytest.mark.django_db
+
+
+def card(
+    number: int,
+    name: str,
+    *,
+    type_line: str = "Creature — Human",
+    colors: str = "",
+    mana_value: str = "1.0",
+    rarity: str = "common",
+    set_code: str = "aaa",
+) -> CardData:
+    return CardData(
+        scryfall_id=UUID(int=number),
+        oracle_id=UUID(int=1000 + number),
+        name=name,
+        lang="en",
+        type_line=type_line,
+        colors=list(colors),
+        mana_value=Decimal(mana_value),
+        rarity=rarity,
+        set_code=set_code,
+        set_name=f"Set {set_code.upper()}",
+        collector_number=str(number),
+        price_usd=Decimal("1.00"),
+        price_usd_foil=Decimal("2.00"),
+        price_usd_etched=Decimal("3.00"),
+        price_eur=Decimal("4.00"),
+        price_eur_foil=Decimal("5.00"),
+    )
+
+
+# The two-colour cards keep their colours in different orders on purpose.
+CARDS = [
+    card(1, "White Knight", colors="W", mana_value="2.0"),
+    card(2, "Blue Wizard", colors="U", mana_value="3.0", rarity="rare"),
+    card(3, "Azorius Mage", colors="UW", mana_value="4.0", set_code="bbb"),
+    card(4, "Selesnya Elf", colors="GW", type_line="Creature — Elf Cleric"),
+    card(5, "Bant Angel", colors="GUW", mana_value="5.0", rarity="mythic"),
+    card(6, "Grey Relic", type_line="Artifact — Equipment", mana_value="0.0"),
+    card(7, "Pirate Captain", colors="R", type_line="Creature — Human Pirate"),
+    card(8, "Sewer Rat", colors="B", type_line="Creature — Rat"),
+    card(9, "100% <Odd> Name_", colors="R", type_line="Instant"),
+]
+
+
+def add(number: int, location: str = "Box", quantity: int = 1, **fields: str) -> None:
+    place, _ = Location.objects.get_or_create(name=location)
+    values = {"finish": "normal", "language": "en", "condition": "near_mint"} | fields
+    Copy.objects.bulk_create(
+        Copy(card_id=UUID(int=number), location=place, **values) for _ in range(quantity)
+    )
+
+
+@pytest.fixture
+def collection() -> None:
+    load_cards(CARDS)
+    for data in CARDS:
+        add(data.scryfall_id.int)
+
+
+def rows(*conditions: Condition) -> list[dict[str, Any]]:
+    return list(list_copies(list(conditions)))
+
+
+def names(*conditions: Condition) -> set[str]:
+    return {row["name"] for row in rows(*conditions)}
+
+
+def test_no_conditions_lists_everything(collection: None) -> None:
+    assert names() == {data.name for data in CARDS}
+
+
+@pytest.mark.parametrize(
+    ("text", "found"),
+    [
+        ("wizard", {"Blue Wizard"}),
+        ("LE RE", set()),
+        ("y Rel", {"Grey Relic"}),
+        ("100%", {"100% <Odd> Name_"}),
+        ("_", {"100% <Odd> Name_"}),
+    ],
+)
+def test_name_contains_the_text(collection: None, text: str, found: set[str]) -> None:
+    assert names(NameContains(text)) == found
+
+
+def test_rarity_is_any_of_the_chosen_ones(collection: None) -> None:
+    assert names(RarityIn(("rare", "mythic"))) == {"Blue Wizard", "Bant Angel"}
+
+
+def test_set(collection: None) -> None:
+    assert names(SetIs("bbb")) == {"Azorius Mage"}
+
+
+def test_location(collection: None) -> None:
+    add(1, location="Deck")
+
+    assert names(LocationIs(Location.objects.get(name="Deck").pk)) == {"White Knight"}
+
+
+@pytest.mark.parametrize(
+    ("minimum", "maximum", "found"),
+    [
+        ("4", None, {"Azorius Mage", "Bant Angel"}),
+        (None, "0", {"Grey Relic"}),
+        ("2", "3", {"White Knight", "Blue Wizard"}),
+    ],
+)
+def test_mana_value_between_includes_both_ends(
+    collection: None, minimum: str | None, maximum: str | None, found: set[str]
+) -> None:
+    condition = ManaValueBetween(
+        Decimal(minimum) if minimum else None, Decimal(maximum) if maximum else None
+    )
+
+    assert names(condition) == found
+
+
+@pytest.mark.parametrize(
+    ("colors", "mode", "found"),
+    [
+        ("W", ColorMode.EXACT, {"White Knight"}),
+        ("WU", ColorMode.EXACT, {"Azorius Mage"}),
+        ("WG", ColorMode.EXACT, {"Selesnya Elf"}),
+        ("WU", ColorMode.INCLUDING, {"Azorius Mage", "Bant Angel"}),
+        ("WU", ColorMode.AT_MOST, {"White Knight", "Blue Wizard", "Azorius Mage", "Grey Relic"}),
+        # No colour means colourless, in every mode.
+        ("", ColorMode.EXACT, {"Grey Relic"}),
+        ("", ColorMode.INCLUDING, {"Grey Relic"}),
+        ("", ColorMode.AT_MOST, {"Grey Relic"}),
+    ],
+)
+def test_colors_match_by_mode(
+    collection: None, colors: str, mode: ColorMode, found: set[str]
+) -> None:
+    assert names(ColorsMatch(frozenset(colors), mode)) == found
+
+
+@pytest.mark.parametrize(
+    ("words", "found"),
+    [
+        (("rat",), {"Sewer Rat"}),
+        (("pirate",), {"Pirate Captain"}),
+        (("cleric", "CREATURE"), {"Selesnya Elf"}),
+        (("equipment",), {"Grey Relic"}),
+        (("(",), set()),
+        ((".*",), set()),
+    ],
+)
+def test_type_words_match_whole_words_in_any_order(
+    collection: None, words: tuple[str, ...], found: set[str]
+) -> None:
+    assert names(TypeHasWords(words)) == found
+
+
+def test_different_conditions_must_all_match(collection: None) -> None:
+    assert names(RarityIn(("common",)), SetIs("bbb")) == {"Azorius Mage"}
+    assert names(RarityIn(("rare",)), SetIs("bbb")) == set()
+
+
+def test_identical_copies_in_one_location_are_one_row() -> None:
+    load_cards(CARDS)
+    add(1, quantity=3)
+    add(1, location="Deck", quantity=2)
+    add(1, finish="foil")
+    add(1, language="es")
+    add(1, condition="played")
+
+    found = {
+        (row["location_name"], row["finish"], row["language"], row["condition"]): row["quantity"]
+        for row in rows()
+    }
+
+    assert found == {
+        ("Box", "normal", "en", "near_mint"): 3,
+        ("Deck", "normal", "en", "near_mint"): 2,
+        ("Box", "foil", "en", "near_mint"): 1,
+        ("Box", "normal", "es", "near_mint"): 1,
+        ("Box", "normal", "en", "played"): 1,
+    }
+    assert count_copies([]) == 8
+    assert count_copies([NameContains("nothing")]) == 0
+
+
+@pytest.mark.parametrize(
+    ("finish", "eur", "usd"),
+    [("normal", "4.00", "1.00"), ("foil", "5.00", "2.00"), ("etched", None, "3.00")],
+)
+def test_the_price_is_the_one_of_the_finish(finish: str, eur: str | None, usd: str) -> None:
+    load_cards(CARDS)
+    add(1, finish=finish)
+
+    (row,) = rows()
+
+    assert row["price_eur"] == (Decimal(eur) if eur else None)
+    assert row["price_usd"] == Decimal(usd)
+    assert not row["price_is_old"]
+
+
+def test_a_card_missing_from_the_catalog_has_an_old_price(client: Client) -> None:
+    load_cards(CARDS)
+    add(1)
+    load_cards(CARDS[1:])
+
+    assert rows()[0]["price_is_old"]
+    assert "old price" in client.get("/copies/").content.decode()
+
+
+def get(client: Client, **query: str | Sequence[str]) -> tuple[int, str, set[str]]:
+    """The status, the HTML and the card names listed."""
+    response = client.get("/copies/", query)
+    context = response.context
+    page = context.get("page")
+    listed = {row["name"] for row in page} if page else set()
+    return response.status_code, response.content.decode(), listed
+
+
+def test_the_page_lists_and_counts_the_copies(client: Client, collection: None) -> None:
+    status, body, listed = get(client)
+
+    assert status == 200
+    assert "9 copies found" in body
+    assert len(listed) == 9
+    assert "100% &lt;Odd&gt; Name_" in body
+    assert "<th scope=" in body
+
+
+def test_the_page_applies_every_filter(client: Client, collection: None) -> None:
+    location = str(Location.objects.get().pk)
+
+    status, _, listed = get(
+        client,
+        name="a",
+        color=["W", "U"],
+        color_mode="including",
+        type="creature",
+        rarity=["common", "mythic"],
+        set="bbb",
+        mv_min="1",
+        mv_max="4",
+        location=location,
+    )
+
+    assert status == 200
+    assert listed == {"Azorius Mage"}
+
+
+def test_the_colour_mode_defaults_to_exact(client: Client, collection: None) -> None:
+    assert get(client, color="W")[2] == {"White Knight"}
+
+
+def test_colourless_adds_nothing_to_at_most(client: Client, collection: None) -> None:
+    listed = get(client, color=["W", "C"], color_mode="at_most")[2]
+
+    assert listed == {"White Knight", "Grey Relic"}
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        {"mv_min": "5", "mv_max": "2"},
+        {"mv_min": "-1"},
+        {"color": ["W", "C"]},
+        {"color": ["W", "C"], "color_mode": "including"},
+        {"color": ["X"]},
+        {"set": "zzz"},
+        {"location": "999999"},
+    ],
+)
+def test_an_invalid_filter_shows_an_error_and_no_rows(
+    client: Client, collection: None, query: dict[str, str | list[str]]
+) -> None:
+    status, body, listed = get(client, **query)
+
+    assert status == 422
+    assert 'class="errorlist' in body
+    assert listed == set()
+
+
+def test_the_set_list_offers_only_owned_sets(client: Client) -> None:
+    load_cards(CARDS)
+    add(1)
+
+    body = client.get("/copies/").content.decode()
+
+    assert 'value="aaa"' in body
+    assert 'value="bbb"' not in body
+
+
+def test_the_page_says_when_there_are_no_copies(client: Client) -> None:
+    body = client.get("/copies/").content.decode()
+
+    assert "No copies yet" in body
+    assert 'href="/imports/new/"' in body
+
+
+def test_the_page_says_when_nothing_matches(client: Client, collection: None) -> None:
+    body = client.get("/copies/", {"name": "nothing"}).content.decode()
+
+    assert "No copies match" in body
+    assert "No copies yet" not in body
+
+
+def test_pages_hold_100_rows_and_their_links_keep_the_filters(client: Client) -> None:
+    load_cards(card(number, f"Card {number:03}", colors="W") for number in range(1, 102))
+    for number in range(1, 102):
+        add(number)
+
+    first = client.get("/copies/", {"color": ["W", "U"], "color_mode": "at_most"})
+    second = client.get("/copies/", {"color": ["W", "U"], "color_mode": "at_most", "page": "2"})
+
+    assert len(first.context["page"]) == 100
+    assert len(second.context["page"]) == 1
+    assert "?color=W&amp;color=U&amp;color_mode=at_most&amp;page=2" in first.content.decode()
+
+
+def test_the_page_only_reads(client: Client) -> None:
+    assert client.post("/copies/").status_code == 405
