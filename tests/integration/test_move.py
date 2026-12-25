@@ -282,3 +282,44 @@ def test_a_move_without_csrf_token_is_rejected() -> None:
 
     assert response.status_code == 403
     assert not Movement.objects.exists()
+
+
+# A list that is out of date: Back, or a second tab
+
+
+def test_a_copy_that_left_the_listed_location_is_not_moved() -> None:
+    copies = add(quantity=2)
+    box = place("Box").pk
+    move_copies(copies, new_location="Deck")
+
+    with pytest.raises(MoveError, match="no longer where"):
+        move_copies(copies, new_location="Trade", expected_origins=dict.fromkeys(copies, box))
+
+    assert where(copies) == ["Deck", "Deck"]
+    assert Movement.objects.count() == 1
+    assert not Location.objects.filter(name="Trade").exists()
+
+
+def test_sending_a_move_twice_still_says_the_copies_are_there() -> None:
+    copies = add()
+    origins = dict.fromkeys(copies, place("Box").pk)
+    move_copies(copies, new_location="Deck", expected_origins=origins)
+
+    with pytest.raises(MoveError, match="already in Deck"):
+        move_copies(copies, new_location="Deck", expected_origins=origins)
+
+
+def test_the_form_rejects_a_row_from_an_old_list(client: Client) -> None:
+    copies = add(quantity=2)
+    box = str(place("Box").pk)
+    listed = client.get("/copies/").content.decode()
+    move_copies(copies, new_location="Deck")
+
+    status, body = move(client, [copies], new_location="Trade", **{f"from-{copies[0]}": box})
+
+    assert f'name="from-{copies[0]}" value="{box}"' in listed
+    assert status == 422
+    assert "no longer where" in body
+    assert where(copies) == ["Deck", "Deck"]
+    checkbox = re.search(rf'<input[^>]*value="{row_value(copies)}"[^>]*>', body)
+    assert checkbox and "checked" not in checkbox.group()
