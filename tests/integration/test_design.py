@@ -92,3 +92,17 @@ def test_collector_numbers_sort_as_numbers(client: Client) -> None:
 
     positions = [body.index(f">{number}</td>") for number in ("9", "10", "100")]
     assert positions == sorted(positions)
+
+
+def test_the_home_page_goes_to_the_copies(client: Client) -> None:
+    response = client.get("/")
+
+    assert response.status_code == 302
+    assert response.headers["Location"] == "/copies/"
+
+
+def test_each_colour_filter_has_its_mana_symbol(client: Client) -> None:
+    body = client.get("/copies/").content.decode()
+
+    for symbol in "WUBRGC":
+        assert f'src="https://svgs.scryfall.io/card-symbols/{symbol}.svg" alt=""' in body
