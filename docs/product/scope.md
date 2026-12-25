@@ -34,13 +34,15 @@ app warns and asks what to do.
 |---|---|
 | F1a Organise | Import, locations, bulk move, history and undo, current price and snapshot. Filters: name, colour, type and subtype, rarity, set, mana value, location |
 | F1b Complete | Manual add and edit, price range filter, oracle tags, importing a single box from a CSV, drag and drop |
-| F2 Production | Daily ingestion, price charts, alerts |
+| F2 Production | Develop and Production environments, real import, daily ingestion, price charts, alerts |
 | F3a Decks / F3b Consistency | Theoretical and active decks / Monte Carlo simulation |
 | F4 Lab / F5 Scale | Batches of Forge games / Kubernetes jobs |
 | Optional | Own card scanner, LLM assistant, Scryfall search syntax |
 
-Each phase must be useful on its own. F1a is done when the real CSV is imported, cards are moved to a deck
-location, found again with filters and a movement is undone.
+Each phase must be useful on its own, except that real use starts in F2
+([ADR 0014](../adr/0014-local-develop-production.md)). F1a is done when, with made-up data in Local, cards are
+imported, moved to a deck location, found again with filters and a movement is undone. The real CSV is
+imported in F2.
 
 Filters are modelled as a query object (a list of conditions), so a future Scryfall-syntax parser can produce
 the same object.
