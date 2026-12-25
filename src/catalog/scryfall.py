@@ -6,11 +6,11 @@ import shutil
 import zlib
 from collections.abc import Iterator
 from decimal import Decimal
-from http.client import HTTPException, HTTPResponse
+from http.client import HTTPException, HTTPMessage, HTTPResponse
 from importlib.metadata import version
 from pathlib import Path
-from typing import Any
-from urllib.request import Request, urlopen
+from typing import IO, Any
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 from uuid import UUID
 
 from catalog.services import CardData
@@ -21,6 +21,26 @@ _TIMEOUT_SECONDS = 60
 
 class ScryfallError(Exception):
     """The bulk file could not be downloaded or read."""
+
+
+class _HttpsRedirectsOnly(HTTPRedirectHandler):
+    """urllib also follows redirects to http and ftp. This refuses them before the request."""
+
+    def redirect_request(
+        self,
+        req: Request,
+        fp: IO[bytes],
+        code: int,
+        msg: str,
+        headers: HTTPMessage,
+        newurl: str,
+    ) -> Request | None:
+        if not newurl.startswith("https://"):
+            raise ScryfallError(f"Unexpected redirect address: {newurl}")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+urlopen = build_opener(_HttpsRedirectsOnly).open
 
 
 def download_default_cards(destination: Path) -> None:
