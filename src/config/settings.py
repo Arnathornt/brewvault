@@ -7,6 +7,7 @@ DEBUG = os.environ.get("DJANGO_DEBUG", "true") == "true"
 
 # No auth, admin or sessions until login is decided (ADR 0008).
 INSTALLED_APPS = [
+    "django.contrib.postgres",
     "catalog",
     "collection",
 ]

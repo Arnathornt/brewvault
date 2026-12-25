@@ -1,0 +1,26 @@
+from django.contrib.postgres.fields import ArrayField
+from django.db import models
+
+
+class Card(models.Model):
+    """A printing as published by Scryfall, with its current prices (ADR 0009, ADR 0010)."""
+
+    scryfall_id = models.UUIDField(primary_key=True)
+    oracle_id = models.UUIDField(db_index=True)
+    name = models.TextField()
+    lang = models.TextField()
+    type_line = models.TextField()
+    colors = ArrayField(models.TextField())
+    mana_value = models.DecimalField(max_digits=9, decimal_places=1)
+    rarity = models.TextField()
+    set_code = models.TextField()
+    set_name = models.TextField()
+    collector_number = models.TextField()
+    price_usd = models.DecimalField(max_digits=10, decimal_places=2, null=True)
+    price_usd_foil = models.DecimalField(max_digits=10, decimal_places=2, null=True)
+    price_usd_etched = models.DecimalField(max_digits=10, decimal_places=2, null=True)
+    price_eur = models.DecimalField(max_digits=10, decimal_places=2, null=True)
+    price_eur_foil = models.DecimalField(max_digits=10, decimal_places=2, null=True)
+
+    def __str__(self) -> str:
+        return f"{self.name} ({self.set_code} {self.collector_number})"
