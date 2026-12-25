@@ -7,9 +7,10 @@ from unittest.mock import patch
 from uuid import UUID
 
 import pytest
-from django.core.management import call_command
+from django.core.management import CommandError, call_command
 
 from catalog.models import Card
+from catalog.scryfall import ScryfallError
 from catalog.services import CardData, LoadResult, load_cards
 
 pytestmark = pytest.mark.django_db
@@ -124,3 +125,12 @@ def test_the_command_downloads_loads_and_reports(capsys: pytest.CaptureFixture[s
 
     assert "1 new, 0 changed, 0 no longer in the file" in capsys.readouterr().out
     assert Card.objects.count() == 1
+
+
+def test_the_command_reports_a_failed_download() -> None:
+    target = "catalog.management.commands.refresh_catalog.download_default_cards"
+    with (
+        patch(target, side_effect=ScryfallError("Scryfall is down")),
+        pytest.raises(CommandError, match="Scryfall is down"),
+    ):
+        call_command("refresh_catalog")

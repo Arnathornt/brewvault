@@ -48,7 +48,7 @@ def read_cards(path: Path) -> Iterator[CardData]:
                     raise ScryfallError(f"Invalid card on line {number}: {error!r}") from error
                 if card:
                     yield card
-    except (OSError, EOFError, zlib.error) as error:
+    except (OSError, EOFError, UnicodeError, zlib.error) as error:
         raise ScryfallError(f"Could not read the bulk file: {error!r}") from error
 
 
@@ -60,7 +60,8 @@ def _open(url: str, accept: str) -> HTTPResponse:
 
 def _to_card(raw: dict[str, Any]) -> CardData:
     # Cards with several faces may carry some fields only on the faces.
-    # Reversible cards have no oracle ID or mana value of their own.
+    # Reversible cards have no oracle ID or mana value of their own. Both faces share them, so the
+    # first face is enough; their types can differ (a few cards), so those are joined.
     gameplay = raw if "oracle_id" in raw else raw["card_faces"][0]
     if "type_line" in raw:
         type_line = raw["type_line"]

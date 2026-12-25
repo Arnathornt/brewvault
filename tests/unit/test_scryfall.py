@@ -90,6 +90,16 @@ def test_reads_a_reversible_card_from_its_faces(tmp_path: Path) -> None:
     assert card.type_line == "Instant // Instant"
 
 
+def test_joins_the_types_of_faces_that_differ(tmp_path: Path) -> None:
+    faces = [{"type_line": "Creature — Griffin"}, {"type_line": "Sorcery"}]
+    card_with_faces = raw_card(card_faces=faces)
+    del card_with_faces["type_line"]
+
+    [card] = read_cards(write_bulk(tmp_path / "bulk.gz", card_with_faces))
+
+    assert card.type_line == "Creature — Griffin // Sorcery"
+
+
 def test_skips_cards_that_do_not_exist_on_paper(tmp_path: Path) -> None:
     digital = raw_card(games=["arena"])
 
@@ -110,6 +120,26 @@ def test_fails_on_a_card_with_a_missing_field(tmp_path: Path) -> None:
 
     with pytest.raises(ScryfallError, match="line 2"):
         list(read_cards(write_bulk(tmp_path / "bulk.gz", raw_card(), broken)))
+
+
+def test_fails_on_a_file_that_is_not_utf8(tmp_path: Path) -> None:
+    path = tmp_path / "bulk.gz"
+    path.write_bytes(gzip.compress(b"\xff\xfe\n"))
+
+    with pytest.raises(ScryfallError):
+        list(read_cards(path))
+
+
+@pytest.mark.parametrize(
+    "response",
+    [OSError("no network"), io.BytesIO(b"not json"), io.BytesIO(b"{}")],
+)
+def test_reports_a_download_that_cannot_start(tmp_path: Path, response: object) -> None:
+    with (
+        patch("catalog.scryfall.urlopen", side_effect=[response]),
+        pytest.raises(ScryfallError),
+    ):
+        download_default_cards(tmp_path / "bulk.gz")
 
 
 @pytest.fixture
