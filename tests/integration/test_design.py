@@ -1,10 +1,12 @@
 """The shared layout and the readable values of the design slice."""
 
+import re
 from decimal import Decimal
 from uuid import UUID
 
 import pytest
 from django.test import Client
+from django.utils.html import strip_tags
 
 from catalog.services import CardData, load_cards
 from collection.models import Copy, Location
@@ -90,7 +92,7 @@ def test_collector_numbers_sort_as_numbers(client: Client) -> None:
 
     body = client.get("/copies/").content.decode()
 
-    positions = [body.index(f">{number}</td>") for number in ("9", "10", "100")]
+    positions = [body.index(f">{number}</span>") for number in ("9", "10", "100")]
     assert positions == sorted(positions)
 
 
@@ -106,3 +108,27 @@ def test_each_colour_filter_has_its_mana_symbol(client: Client) -> None:
 
     for symbol in "WUBRGC":
         assert f'src="https://svgs.scryfall.io/card-symbols/{symbol}.svg" alt=""' in body
+
+
+def test_the_copy_list_puts_each_card_in_few_columns(client: Client) -> None:
+    own("7")
+
+    body = client.get("/copies/").content.decode()
+
+    head = body[body.index("<thead>") : body.index("</thead>")]
+    cells = re.findall(r"<th[ >].*?</th>", head, re.DOTALL)
+    headers = [" ".join(strip_tags(cell).split()) for cell in cells]
+    assert headers == ["Move", "Card", "Details", "Location", "Copies", "EUR each", "USD each"]
+    card_cell = re.search(r'<th scope="row">(.*?)</th>', body, re.DOTALL)
+    assert card_cell
+    assert " ".join(strip_tags(card_cell[1]).split()) == "Same Name TST · 7"
+
+
+def test_the_move_bar_stays_open_after_an_error(client: Client) -> None:
+    own("1")
+
+    listed = client.get("/copies/").content.decode()
+    failed = client.post("/movements/", {}).content.decode()
+
+    assert 'class="move-bar">' in listed
+    assert 'class="move-bar" data-open>' in failed
