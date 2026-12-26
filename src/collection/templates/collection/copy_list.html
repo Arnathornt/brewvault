@@ -12,13 +12,14 @@
 <div class="lg:grid lg:grid-cols-[17rem_minmax(0,1fr)] lg:items-start lg:gap-5">
 <form method="get" action="{% url 'collection:copy-list' %}" aria-label="Filters" class="filters card grid grid-cols-2 items-start gap-x-3 gap-y-4 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto">
   {% if currency == "usd" %}<input type="hidden" name="currency" value="usd">{% endif %}
+  {% if sort %}<input type="hidden" name="sort" value="{{ sort }}">{% endif %}
   {% for field in form %}
   <div{% if field.name != 'mv_min' and field.name != 'mv_max' %} class="col-span-2"{% endif %}>{{ field.as_field_group }}</div>
   {% endfor %}
   {# Stays in sight while the panel scrolls. #}
   <div class="col-span-2 lg:sticky lg:-bottom-4 -my-2 flex items-center gap-4 bg-surface py-2">
     <button type="submit">Search</button>
-    <a href="{% url 'collection:copy-list' %}{% if currency == "usd" %}?currency=usd{% endif %}">Clear filters</a>
+    <a href="{% url 'collection:copy-list' %}{% if shown %}?{{ shown }}{% endif %}">Clear filters</a>
   </div>
 </form>
 
@@ -27,8 +28,8 @@
 <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
   <p class="mb-0">{{ total }} cop{{ total|pluralize:"y,ies" }} found.</p>
   <nav aria-label="Price currency" class="toggle">
-    <a href="{% url 'collection:copy-list' %}{% querystring currency=None %}"{% if currency == "eur" %} aria-current="true"{% endif %}>EUR €</a>
-    <a href="{% url 'collection:copy-list' %}{% querystring currency='usd' %}"{% if currency == "usd" %} aria-current="true"{% endif %}>USD $</a>
+    <a href="{% url 'collection:copy-list' %}{% querystring currency=None page=currency_page %}"{% if currency == "eur" %} aria-current="true"{% endif %}>EUR €</a>
+    <a href="{% url 'collection:copy-list' %}{% querystring currency='usd' page=currency_page %}"{% if currency == "usd" %} aria-current="true"{% endif %}>USD $</a>
   </nav>
 </div>
 <form method="post" action="{% url 'collection:movement-new' %}{% querystring %}">
@@ -43,12 +44,12 @@
         {# Shown by the script: without JavaScript it would do nothing. #}
         <input type="checkbox" id="select-all" aria-label="Select all rows on this page" hidden>
       </th>
-      <th scope="col">Card</th>
-      <th scope="col">Mana</th>
+      {% include "collection/sort_header.html" with column=columns.name text="Card" %}
+      {% include "collection/sort_header.html" with column=columns.mana text="Mana" %}
       <th scope="col">Details</th>
-      <th scope="col">Location</th>
-      <th scope="col">Copies</th>
-      <th scope="col" class="price">Price each</th>
+      {% include "collection/sort_header.html" with column=columns.location text="Location" %}
+      {% include "collection/sort_header.html" with column=columns.copies text="Copies" %}
+      {% include "collection/sort_header.html" with column=columns.price text="Price each" price=True %}
     </tr>
   </thead>
   <tbody>

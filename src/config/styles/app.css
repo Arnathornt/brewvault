@@ -146,6 +146,13 @@
   /* Underlined too: forced colours drop the background. */
   .toggle a[aria-current="true"] { @apply bg-accent text-accent-ink underline; }
 
+  /* Headers that order the list: a faint arrow, and a clear one on the column in use. */
+  .sortable a { @apply text-inherit no-underline hover:text-ink; }
+  .sortable a::after { content: "\2195" / ""; @apply ml-1 opacity-40; }
+  .sortable[aria-sort] a { @apply text-ink; }
+  .sortable[aria-sort="ascending"] a::after { content: "\25B2" / ""; @apply opacity-100; }
+  .sortable[aria-sort="descending"] a::after { content: "\25BC" / ""; @apply opacity-100; }
+
   /* A second line under the main value of a cell. */
   .meta { @apply block text-xs font-normal whitespace-nowrap text-muted; }
   .price { @apply text-right; }

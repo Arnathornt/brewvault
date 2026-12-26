@@ -399,8 +399,27 @@ def price_history(card_id: UUID) -> QuerySet[PriceSnapshot]:
     return PriceSnapshot.objects.filter(card_id=card_id).order_by("-day")
 
 
-def list_copies(conditions: list[Condition]) -> QuerySet[Copy, Any]:
+# What the list can be ordered by, and the field of the row that holds it.
+SORT_COLUMNS = {
+    "name": "name",
+    "mana": "mana_value",
+    "location": "location_name",
+    "copies": "quantity",
+    "price": "price_{currency}",
+}
+
+
+def list_copies(
+    conditions: list[Condition],
+    *,
+    sort: str = "name",
+    descending: bool = False,
+    currency: str = "eur",
+) -> QuerySet[Copy, Any]:
     """The copies that match every condition, with identical ones in a location as one row."""
+    column = F(SORT_COLUMNS[sort].format(currency=currency))
+    # Rows without a value, such as a missing price, are last in both directions.
+    first = column.desc(nulls_last=True) if descending else column.asc(nulls_last=True)
     return (
         _matching(conditions)
         # The fields of `values` become the GROUP BY of the count.
@@ -414,6 +433,7 @@ def list_copies(conditions: list[Condition]) -> QuerySet[Copy, Any]:
             set_code=F("card__set_code"),
             collector_number=F("card__collector_number"),
             mana_cost=F("card__mana_cost"),
+            mana_value=F("card__mana_value"),
             color_identity=F("card__color_identity"),
             location_name=F("location__name"),
         )
@@ -437,6 +457,7 @@ def list_copies(conditions: list[Condition]) -> QuerySet[Copy, Any]:
         )
         # It ends with every grouping field: with ties, pages could repeat or skip rows.
         .order_by(
+            first,
             "name",
             "set_code",
             Collate("collector_number", "natural_numbers"),

@@ -1,0 +1,2 @@
+{# A column header that orders the list. The arrow is drawn by the stylesheet, from aria-sort. #}
+<th scope="col" class="sortable{% if price %} price{% endif %}"{% if column.order %} aria-sort="{{ column.order }}"{% endif %}><a href="{% url 'collection:copy-list' %}{% querystring sort=column.next page=None %}">{{ text }}</a></th>

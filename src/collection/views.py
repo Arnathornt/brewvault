@@ -1,5 +1,6 @@
 import hashlib
 from typing import Any
+from urllib.parse import urlencode
 from uuid import UUID
 
 from django.contrib import messages
@@ -14,6 +15,7 @@ from collection.filters import CardIs
 from collection.forms import FilterForm, ImportForm, LocationForm, MoveForm
 from collection.manabox import ManaBoxError, read_export
 from collection.services import (
+    SORT_COLUMNS,
     ConfirmationRequired,
     LocationNameError,
     MoveError,
@@ -83,10 +85,27 @@ def _render_copy_list(request: HttpRequest, move_form: MoveForm) -> HttpResponse
     form = FilterForm(request.GET)
     # Not a filter: it only chooses which price is shown.
     currency = "usd" if request.GET.get("currency") == "usd" else "eur"
-    context: dict[str, Any] = {"form": form, "move_form": move_form, "currency": currency}
+    sort, descending = _sort(request.GET.get("sort", ""))
+    order = f"-{sort}" if descending else sort
+    # How the list is shown, not which copies are in it: "Clear filters" keeps it.
+    shown = {
+        "currency": currency if currency != "eur" else "",
+        "sort": order if order != "name" else "",
+    }
+    context: dict[str, Any] = {
+        "form": form,
+        "move_form": move_form,
+        "currency": currency,
+        "sort": shown["sort"],
+        "shown": urlencode({key: value for key, value in shown.items() if value}),
+        "columns": {key: _column(key, sort, descending) for key in SORT_COLUMNS},
+        # Ordered by price, the other currency puts other rows on each page.
+        "currency_page": None if sort == "price" else request.GET.get("page"),
+    }
     if form.is_valid():
         conditions = form.conditions()
-        paginator = Paginator(list_copies(conditions), _ROWS_PER_PAGE)
+        copies = list_copies(conditions, sort=sort, descending=descending, currency=currency)
+        paginator = Paginator(copies, _ROWS_PER_PAGE)
         page = paginator.get_page(request.GET.get("page"))
         context["page"] = page
         context["rows"] = [_move_fields(request, dict(row)) for row in page]
@@ -94,6 +113,21 @@ def _render_copy_list(request: HttpRequest, move_form: MoveForm) -> HttpResponse
         context["filtered"] = bool(conditions)
     status = 422 if form.errors or move_form.errors else 200
     return render(request, "collection/copy_list.html", context, status=status)
+
+
+def _sort(value: str) -> tuple[str, bool]:
+    """The column and direction of a value such as `-price`. By name if it is not one."""
+    column = value.removeprefix("-")
+    return (column, value.startswith("-")) if column in SORT_COLUMNS else ("name", False)
+
+
+def _column(column: str, sort: str, descending: bool) -> dict[str, str]:
+    """For its header: the order it has now, and the one that a click asks for."""
+    if column != sort:
+        return {"order": "", "next": column}
+    if descending:
+        return {"order": "descending", "next": column}
+    return {"order": "ascending", "next": f"-{column}"}
 
 
 def _move_fields(request: HttpRequest, row: dict[str, Any]) -> dict[str, Any]:
