@@ -24,7 +24,8 @@
 </form>
 
 <div>
-{% if page %}
+{# Also when nothing is found: the currency decides what a price range finds. #}
+{% if page or filtered %}
 <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
   <p class="mb-0">{{ total }} cop{{ total|pluralize:"y,ies" }} found.</p>
   <nav aria-label="Price currency" class="toggle">
@@ -32,6 +33,8 @@
     <a href="{% url 'collection:copy-list' %}{% querystring currency='usd' page=currency_page %}"{% if currency == "usd" %} aria-current="true"{% endif %}>USD $</a>
   </nav>
 </div>
+{% endif %}
+{% if page %}
 <form method="post" action="{% url 'collection:movement-new' %}{% querystring %}">
 {% csrf_token %}
 <div class="table-box">

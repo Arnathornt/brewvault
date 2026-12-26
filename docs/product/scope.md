@@ -69,6 +69,20 @@ Designed with the owner on 2026-12-26:
   updates it and adds focus, closing and a search box for long lists. It is one
   widget (`collection/widgets.py`): go back to `<select>` once browsers can style it.
 
+**Card images** will be shown in a later phase, not chosen yet. The design slice does not include them: the
+catalog does not store their addresses.
+
+Each phase must be useful on its own, except that real use starts in F2
+([ADR 0014](../adr/0014-local-develop-production.md)). F1a is done when, with made-up data in Local, cards are
+imported, moved to a deck location, found again with filters and a movement is undone. The real CSV is
+imported in F2.
+
+Filters are modelled as a query object (a list of conditions), so a future Scryfall-syntax parser can produce
+the same object.
+
+The commander filter uses `color_identity`, already stored (ADR 0021). The rules text filter needs Scryfall's
+`oracle_text`, which is not: a new column in `Card` and a catalog load.
+
 ### F1b Complete
 
 Agreed with the owner on 2026-12-26: one pull request per slice, in this order.
@@ -85,20 +99,6 @@ The price range is in the currency that the list shows, without conversion. It c
 its finish, both ends included, and leaves out copies with no price. The commander filter shows the cards whose
 colour identity is inside the ticked colours, colourless ones included. It does not check whether a card is
 legal in Commander.
-
-**Card images** will be shown in a later phase, not chosen yet. The design slice does not include them: the
-catalog does not store their addresses.
-
-Each phase must be useful on its own, except that real use starts in F2
-([ADR 0014](../adr/0014-local-develop-production.md)). F1a is done when, with made-up data in Local, cards are
-imported, moved to a deck location, found again with filters and a movement is undone. The real CSV is
-imported in F2.
-
-Filters are modelled as a query object (a list of conditions), so a future Scryfall-syntax parser can produce
-the same object.
-
-The commander filter uses `color_identity`, already stored (ADR 0021). The rules text filter needs Scryfall's
-`oracle_text`, which is not: a new column in `Card` and a catalog load.
 
 ## Other import formats (not scheduled)
 
