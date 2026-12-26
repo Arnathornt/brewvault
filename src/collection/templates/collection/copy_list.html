@@ -28,8 +28,8 @@
 <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
   <p class="mb-0">{{ total }} cop{{ total|pluralize:"y,ies" }} found.</p>
   <nav aria-label="Price currency" class="toggle">
-    <a href="{% url 'collection:copy-list' %}{% querystring currency=None %}"{% if currency == "eur" %} aria-current="true"{% endif %}>EUR €</a>
-    <a href="{% url 'collection:copy-list' %}{% querystring currency='usd' %}"{% if currency == "usd" %} aria-current="true"{% endif %}>USD $</a>
+    <a href="{% url 'collection:copy-list' %}{% querystring currency=None page=currency_page %}"{% if currency == "eur" %} aria-current="true"{% endif %}>EUR €</a>
+    <a href="{% url 'collection:copy-list' %}{% querystring currency='usd' page=currency_page %}"{% if currency == "usd" %} aria-current="true"{% endif %}>USD $</a>
   </nav>
 </div>
 <form method="post" action="{% url 'collection:movement-new' %}{% querystring %}">

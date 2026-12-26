@@ -99,6 +99,8 @@ def _render_copy_list(request: HttpRequest, move_form: MoveForm) -> HttpResponse
         "sort": shown["sort"],
         "shown": urlencode({key: value for key, value in shown.items() if value}),
         "columns": {key: _column(key, sort, descending) for key in SORT_COLUMNS},
+        # Ordered by price, the other currency puts other rows on each page.
+        "currency_page": None if sort == "price" else request.GET.get("page"),
     }
     if form.is_valid():
         conditions = form.conditions()

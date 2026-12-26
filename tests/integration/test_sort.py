@@ -112,3 +112,11 @@ def test_a_search_and_the_clear_link_keep_the_order(client: Client) -> None:
 
     assert '<input type="hidden" name="sort" value="-price">' in body
     assert 'href="/copies/?sort=-price"' in body
+
+
+def test_a_new_currency_starts_at_page_1_only_when_it_changes_the_order(client: Client) -> None:
+    by_price = client.get("/copies/", {"sort": "price", "page": "2"}).content.decode()
+    by_name = client.get("/copies/", {"page": "2"}).content.decode()
+
+    assert 'href="/copies/?sort=price&amp;currency=usd"' in by_price
+    assert 'href="/copies/?page=2&amp;currency=usd"' in by_name
