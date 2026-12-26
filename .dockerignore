@@ -5,6 +5,8 @@
 !README.md
 !manage.py
 !src
+!scripts
+src/config/static
 **/__pycache__
 **/.env*
 **/*.csv

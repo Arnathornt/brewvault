@@ -1,12 +1,16 @@
 {% extends "base.html" %}
+{% load display %}
 
-{% block title %}{{ card.name }} · brewvault{% endblock %}
+{% block title %}{{ card.name }} · BrewVault{% endblock %}
 
 {% block content %}
 <h1>{{ card.name }}</h1>
 
 <p>{{ card.set_name }} ({{ card.set_code|upper }}), number {{ card.collector_number }}. {{ card.type_line }}.</p>
 
+<h2>Current price</h2>
+{% if card.missing_since %}<p class="text-danger">Old price: the card is no longer in the catalog file.</p>{% endif %}
+<div class="table-box">
 <table>
   <caption>Current price{% if card.missing_since %} (old price: the card is no longer in the catalog file){% endif %}</caption>
   <thead>
@@ -18,25 +22,27 @@
   </thead>
   <tbody>
     <tr>
-      <th scope="row">normal</th>
-      <td>{{ card.price_eur|default_if_none:"—" }}</td>
-      <td>{{ card.price_usd|default_if_none:"—" }}</td>
+      <th scope="row">Normal</th>
+      <td>{{ card.price_eur|eur }}</td>
+      <td>{{ card.price_usd|usd }}</td>
     </tr>
     <tr>
-      <th scope="row">foil</th>
-      <td>{{ card.price_eur_foil|default_if_none:"—" }}</td>
-      <td>{{ card.price_usd_foil|default_if_none:"—" }}</td>
+      <th scope="row">Foil</th>
+      <td>{{ card.price_eur_foil|eur }}</td>
+      <td>{{ card.price_usd_foil|usd }}</td>
     </tr>
     <tr>
-      <th scope="row">etched</th>
+      <th scope="row">Etched</th>
       <td>—</td>
-      <td>{{ card.price_usd_etched|default_if_none:"—" }}</td>
+      <td>{{ card.price_usd_etched|usd }}</td>
     </tr>
   </tbody>
 </table>
+</div>
 
 <h2>Your copies</h2>
 {% if copies %}
+<div class="table-box">
 <table>
   <caption>Copies of this card</caption>
   <thead>
@@ -52,20 +58,22 @@
     {% for row in copies %}
     <tr>
       <th scope="row">{{ row.location_name }}</th>
-      <td>{{ row.finish }}</td>
-      <td>{{ row.language }}</td>
-      <td>{{ row.condition }}</td>
+      <td>{{ row.finish|label }}</td>
+      <td class="uppercase">{{ row.language }}</td>
+      <td>{{ row.condition|label }}</td>
       <td>x{{ row.quantity }}</td>
     </tr>
     {% endfor %}
   </tbody>
 </table>
+</div>
 {% else %}
 <p>You own no copies of this card.</p>
 {% endif %}
 
 <h2>Price history</h2>
 {% if page %}
+<div class="table-box">
 <table>
   <caption>Price snapshots, newest first</caption>
   <thead>
@@ -82,18 +90,19 @@
     {% for snapshot in page %}
     <tr>
       <th scope="row">{{ snapshot.day|date:"Y-m-d" }}</th>
-      <td>{{ snapshot.price_eur|default_if_none:"—" }}</td>
-      <td>{{ snapshot.price_eur_foil|default_if_none:"—" }}</td>
-      <td>{{ snapshot.price_usd|default_if_none:"—" }}</td>
-      <td>{{ snapshot.price_usd_foil|default_if_none:"—" }}</td>
-      <td>{{ snapshot.price_usd_etched|default_if_none:"—" }}</td>
+      <td>{{ snapshot.price_eur|eur }}</td>
+      <td>{{ snapshot.price_eur_foil|eur }}</td>
+      <td>{{ snapshot.price_usd|usd }}</td>
+      <td>{{ snapshot.price_usd_foil|usd }}</td>
+      <td>{{ snapshot.price_usd_etched|usd }}</td>
     </tr>
     {% endfor %}
   </tbody>
 </table>
+</div>
 
 {% if page.has_other_pages %}
-<nav aria-label="Pages">
+<nav aria-label="Pages" class="pages">
   {% if page.has_previous %}<a href="?page={{ page.previous_page_number }}">Previous</a>{% endif %}
   <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
   {% if page.has_next %}<a href="?page={{ page.next_page_number }}">Next</a>{% endif %}

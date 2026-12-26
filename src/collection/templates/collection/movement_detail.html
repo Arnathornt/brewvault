@@ -1,6 +1,7 @@
 {% extends "base.html" %}
+{% load display %}
 
-{% block title %}Movement {{ movement.pk }} · brewvault{% endblock %}
+{% block title %}Movement {{ movement.pk }} · BrewVault{% endblock %}
 
 {% block content %}
 <h1>Movement {{ movement.pk }}</h1>
@@ -10,16 +11,13 @@
   <a href="{% url 'collection:history' %}">Back to the history</a>
 </p>
 
+<div class="table-box">
 <table>
   <caption>Cards moved</caption>
   <thead>
     <tr>
-      <th scope="col">Name</th>
-      <th scope="col">Set</th>
-      <th scope="col">Number</th>
-      <th scope="col">Finish</th>
-      <th scope="col">Language</th>
-      <th scope="col">Condition</th>
+      <th scope="col">Card</th>
+      <th scope="col">Details</th>
       <th scope="col">From</th>
       <th scope="col">To</th>
       <th scope="col">Copies</th>
@@ -28,12 +26,8 @@
   <tbody>
     {% for row in page %}
     <tr>
-      <th scope="row">{{ row.name }}</th>
-      <td>{{ row.set_code|upper }}</td>
-      <td>{{ row.collector_number }}</td>
-      <td>{{ row.copy__finish }}</td>
-      <td>{{ row.copy__language }}</td>
-      <td>{{ row.copy__condition }}</td>
+      <th scope="row">{{ row.name }} <span class="meta">{{ row.set_code|upper }} · {{ row.collector_number }}</span></th>
+      <td>{{ row.copy__finish|label }} <span class="meta">{{ row.copy__language|upper }} · {{ row.copy__condition|label }}</span></td>
       <td>{{ row.from_name }}</td>
       <td>{{ row.to_name }}</td>
       <td>x{{ row.quantity }}</td>
@@ -41,9 +35,10 @@
     {% endfor %}
   </tbody>
 </table>
+</div>
 
 {% if page.has_other_pages %}
-<nav aria-label="Pages">
+<nav aria-label="Pages" class="pages">
   {% if page.has_previous %}<a href="?page={{ page.previous_page_number }}">Previous</a>{% endif %}
   <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
   {% if page.has_next %}<a href="?page={{ page.next_page_number }}">Next</a>{% endif %}

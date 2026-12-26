@@ -42,11 +42,32 @@ app warns and asks what to do.
 | Phase | Contents |
 |---|---|
 | F1a Organise | Import, locations, bulk move, history and undo, current price and snapshot, card page with price history. Filters: name, colour, type and subtype, rarity, set, mana value, location |
+| F1a Frontend | Shared layout and navigation, readable tables and values, a visual identity, light and dark, styled controls. Before F1b |
 | F1b Complete | Manual add and edit, price range, commander colour and rules text filters, oracle tags, importing a single box from a CSV, drag and drop |
 | F2 Production | Develop and Production environments, real import, daily ingestion, price charts, alerts |
 | F3a Decks / F3b Consistency | Theoretical and active decks / Monte Carlo simulation |
 | F4 Lab / F5 Scale | Batches of Forge games / Kubernetes jobs |
 | Optional | Import from other apps, own card scanner, LLM assistant, Scryfall search syntax |
+
+### F1a Frontend
+
+Done: layout and navigation, readable values, mana symbols and a home page
+([ADR 0020](../adr/0020-tailwind-standalone.md)).
+
+Designed with the owner on 2026-12-26:
+
+- A modern tool: neutral greys, one violet accent, system sans-serif, light and dark.
+- A slim top bar. On the copy list the filters are at the side and the table takes the rest.
+- Identical copies share a row of 6 columns, with one price in the currency chosen above the table (EUR
+  unless the URL says `currency=usd`). The quantity box and the move bar appear when a row is ticked.
+- A dropdown is a button that opens a popover of radios, so that it looks the same in Firefox, which does not
+  let CSS style the menu of a native `<select>` by default. It opens, chooses and sends without JavaScript,
+  although its button then keeps the old text until the page is sent. `collection/static/collection/controls.js`
+  updates it and adds focus, closing and a search box for long lists. It is one
+  widget (`collection/widgets.py`): go back to `<select>` once browsers can style it.
+
+**Card images** will be shown in a later phase, not chosen yet. The design slice does not include them: the
+catalog does not store their addresses.
 
 Each phase must be useful on its own, except that real use starts in F2
 ([ADR 0014](../adr/0014-local-develop-production.md)). F1a is done when, with made-up data in Local, cards are

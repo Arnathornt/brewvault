@@ -27,3 +27,7 @@ __pycache__/
 .idea
 .vscode
 .import_linter_cache/
+
+# Built by scripts/tailwind.py
+.tools/
+src/config/static/app.css

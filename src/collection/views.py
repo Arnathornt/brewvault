@@ -34,6 +34,7 @@ from collection.services import (
     rename_location,
     undo_movement,
 )
+from collection.templatetags import display
 
 _ROWS_PER_PAGE = 100
 _MOVEMENTS_PER_PAGE = 50
@@ -80,7 +81,9 @@ def movement_new(request: HttpRequest) -> HttpResponse:
 
 def _render_copy_list(request: HttpRequest, move_form: MoveForm) -> HttpResponse:
     form = FilterForm(request.GET)
-    context: dict[str, Any] = {"form": form, "move_form": move_form}
+    # Not a filter: it only chooses which price is shown.
+    currency = "usd" if request.GET.get("currency") == "usd" else "eur"
+    context: dict[str, Any] = {"form": form, "move_form": move_form, "currency": currency}
     if form.is_valid():
         conditions = form.conditions()
         paginator = Paginator(list_copies(conditions), _ROWS_PER_PAGE)
@@ -108,7 +111,8 @@ def _move_fields(request: HttpRequest, row: dict[str, Any]) -> dict[str, Any]:
         "chosen": request.POST.get(quantity_name, row["quantity"]),
         "label": (
             f"{row['name']}, {row['set_code'].upper()} {row['collector_number']}, "
-            f"{row['finish']}, {row['language']}, {row['condition']}, in {row['location_name']}"
+            f"{display.label(row['finish'])}, {row['language'].upper()}, "
+            f"{display.label(row['condition'])}, in {row['location_name']}"
         ),
     }
 

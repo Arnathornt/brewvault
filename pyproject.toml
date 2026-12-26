@@ -36,7 +36,7 @@ select = ["E", "F", "I", "B", "UP", "SIM"]
 [tool.mypy]
 strict = true
 plugins = ["mypy_django_plugin.main"]
-files = ["src", "tests", "manage.py"]
+files = ["src", "tests", "scripts", "manage.py"]
 
 [tool.django-stubs]
 django_settings_module = "config.settings"

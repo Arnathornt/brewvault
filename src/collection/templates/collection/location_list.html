@@ -1,17 +1,18 @@
 {% extends "base.html" %}
 
-{% block title %}Locations · brewvault{% endblock %}
+{% block title %}Locations · BrewVault{% endblock %}
 
 {% block content %}
 <h1>Locations</h1>
 
-<form method="post" action="{% url 'collection:location-list' %}" novalidate>
+<form method="post" action="{% url 'collection:location-list' %}" novalidate class="card flex max-w-xl flex-wrap items-end gap-4">
   {% csrf_token %}
   <div>{{ form.name.as_field_group }}</div>
   <button type="submit">Create location</button>
 </form>
 
 {% if locations %}
+<div class="table-box">
 <table>
   <caption>Locations</caption>
   <thead>
@@ -31,6 +32,7 @@
     {% endfor %}
   </tbody>
 </table>
+</div>
 {% else %}
 <p>No locations yet.</p>
 {% endif %}
