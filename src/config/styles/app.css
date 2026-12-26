@@ -125,12 +125,12 @@
   }
   button.select-button[aria-invalid="true"] { @apply border-danger; }
   .select-panel {
-    @apply m-0 max-h-80 w-64 max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg border border-field-line bg-panel p-1 text-ink shadow-xl;
+    @apply m-auto max-h-80 w-64 max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg border border-field-line bg-panel p-1 text-ink shadow-xl;
   }
   .select-panel:popover-open { @apply flex flex-col; }
   /* Under its button, or above it when there is no room. Without anchors it stays centred. */
   @supports (position-area: bottom) {
-    .select-panel { inset: auto; margin-block: 0.25rem; position-area: bottom span-right; position-try-fallbacks: flip-block, flip-inline; }
+    .select-panel { inset: auto; margin: 0.25rem 0; position-area: bottom span-right; position-try-fallbacks: flip-block, flip-inline; }
   }
   .select-heading { @apply mb-1 shrink-0 px-2 pt-1 text-xs font-semibold text-muted; }
   .select-search { @apply mb-1 shrink-0; }
