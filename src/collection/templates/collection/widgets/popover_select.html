@@ -1,0 +1,21 @@
+{% with id=widget.attrs.id %}
+<div data-select>
+  <button type="button" class="select-button" popovertarget="{{ id }}_panel" style="anchor-name: --{{ id }}" aria-labelledby="{{ id }}_label {{ id }}_value"{% include "django/forms/widgets/attrs.html" %}>
+    <span id="{{ id }}_value">{{ widget.chosen.label }}</span>
+    <svg aria-hidden="true" viewBox="0 0 16 16" class="size-4 shrink-0 text-muted"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+  </button>
+  <div id="{{ id }}_panel" class="select-panel" popover style="position-anchor: --{{ id }}" role="group" aria-labelledby="{{ id }}_label">
+    <p class="select-heading" aria-hidden="true">{{ widget.heading }}</p>
+    {# Shown by the script, for long lists. #}
+    <input type="search" class="select-search" aria-label="Search the list" autocomplete="off" hidden>
+    <div class="select-options">
+      {% for option in widget.options %}
+      <label class="select-option"{% if option.value == "" %} data-empty{% endif %}>
+        <input type="radio" name="{{ option.name }}" value="{{ option.value|stringformat:'s' }}"{% include "django/forms/widgets/attrs.html" with widget=option %}>
+        <span><span class="select-title">{{ option.label }}</span>{% if option.note %} <span class="meta">{{ option.note }}</span>{% endif %}</span>
+      </label>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endwith %}

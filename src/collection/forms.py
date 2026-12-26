@@ -20,6 +20,7 @@ from collection.filters import (
 )
 from collection.manabox import MAX_BYTES, MAX_NAME_LENGTH
 from collection.services import all_locations, owned_sets
+from collection.widgets import PopoverChoiceField, PopoverSelect
 
 _COLORLESS = "C"
 # Mana symbols are linked from Scryfall, not copied: they belong to Wizards of the Coast.
@@ -47,6 +48,11 @@ _COLOR_MODES = [
 ]
 # They separate the parts of a type line and are not words of it.
 _TYPE_SEPARATORS = {"—", "-", "//"}
+_COLOR_MODE_NOTES = {
+    ColorMode.EXACT.value: "No other colour",
+    ColorMode.INCLUDING.value: "These and maybe more",
+    ColorMode.AT_MOST.value: "Nothing outside these",
+}
 _RARITIES = ["common", "uncommon", "rare", "mythic", "special", "bonus"]
 
 
@@ -70,6 +76,12 @@ def _set_choices(form: forms.Form, field: str, empty: str, choices: list[tuple[A
     choice_field.choices = [("", empty), *choices]
 
 
+def _notes(form: forms.Form, field: str, notes: dict[str, str]) -> None:
+    widget = form.fields[field].widget
+    assert isinstance(widget, PopoverSelect)
+    widget.notes = notes
+
+
 class LocationForm(forms.Form):
     name = forms.CharField(max_length=MAX_NAME_LENGTH)
 
@@ -81,7 +93,7 @@ class MoveForm(forms.Form):
     `quantity-4` with how many of them to move and `from-4` with the location it was listed in.
     """
 
-    location = forms.ChoiceField(label="Move to", required=False)
+    location = PopoverChoiceField(label="Move to", required=False)
     new_location = forms.CharField(
         label="Or to a new location", required=False, max_length=MAX_NAME_LENGTH
     )
@@ -138,27 +150,30 @@ class FilterForm(forms.Form):
         choices=_COLORS,
         widget=forms.CheckboxSelectMultiple,
     )
-    color_mode = forms.ChoiceField(label="Colour match", required=False, choices=_COLOR_MODES)
+    color_mode = PopoverChoiceField(label="Colour match", required=False, choices=_COLOR_MODES)
     type = forms.CharField(label="Type and subtype", required=False, max_length=200)
     rarity = forms.MultipleChoiceField(
         required=False,
         choices=[(rarity, rarity.capitalize()) for rarity in _RARITIES],
         widget=forms.CheckboxSelectMultiple,
     )
-    set = forms.ChoiceField(required=False)
+    set = PopoverChoiceField(required=False)
     mv_min = forms.DecimalField(
         label="Minimum mana value", required=False, min_value=0, max_digits=9, decimal_places=1
     )
     mv_max = forms.DecimalField(
         label="Maximum mana value", required=False, min_value=0, max_digits=9, decimal_places=1
     )
-    location = forms.ChoiceField(required=False)
+    location = PopoverChoiceField(required=False)
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         # Read when the form is built, not when the module is imported: they change with imports.
-        _set_choices(self, "set", "Any set", owned_sets())
+        sets = owned_sets()
+        _set_choices(self, "set", "Any set", sets)
         _set_choices(self, "location", "Any location", all_locations())
+        _notes(self, "color_mode", _COLOR_MODE_NOTES)
+        _notes(self, "set", {code: code.upper() for code, _ in sets})
 
     def clean(self) -> dict[str, Any]:
         data = super().clean() or {}

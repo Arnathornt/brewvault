@@ -74,7 +74,6 @@
 </fieldset>
 <p id="selected-status" class="sr-only" aria-live="polite"></p>
 </form>
-<script src="{% static 'collection/controls.js' %}"></script>
 
 {% if page.has_other_pages %}
 <nav aria-label="Pages" class="pages">
@@ -92,4 +91,6 @@
 {% endif %}
 </div>
 </div>
+{# Outside the results: the filters have dropdowns even when nothing is found. #}
+<script src="{% static 'collection/controls.js' %}"></script>
 {% endblock %}
