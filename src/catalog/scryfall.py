@@ -95,8 +95,9 @@ def _to_card(raw: dict[str, Any]) -> CardData:
         colors = raw["colors"]
     else:
         colors = sorted({color for face in raw["card_faces"] for color in face.get("colors", [])})
-    if "mana_cost" in raw:
-        mana_cost = raw["mana_cost"]
+    # A reversible card has the same cost on both faces, so only the first counts.
+    if "mana_cost" in gameplay:
+        mana_cost = gameplay["mana_cost"]
     else:
         costs = (face.get("mana_cost") for face in raw.get("card_faces", []))
         mana_cost = " // ".join(cost for cost in costs if cost)

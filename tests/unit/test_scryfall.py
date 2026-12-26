@@ -255,3 +255,14 @@ def test_the_costs_of_both_faces_are_joined(tmp_path: Path) -> None:
     [card] = read_cards(write_bulk(tmp_path / "bulk.gz", raw))
 
     assert card.mana_cost == "{2}{U} // {B}"
+
+
+def test_a_reversible_card_has_one_cost(tmp_path: Path) -> None:
+    face = {"oracle_id": ORACLE_ID, "cmc": 3.0, "type_line": "Instant", "mana_cost": "{2}{U}"}
+    reversible = raw_card(layout="reversible_card", card_faces=[face, face])
+    for field in ("oracle_id", "cmc", "type_line"):
+        del reversible[field]
+
+    [card] = read_cards(write_bulk(tmp_path / "bulk.gz", reversible))
+
+    assert card.mana_cost == "{2}{U}"
