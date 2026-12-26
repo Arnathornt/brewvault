@@ -10,10 +10,12 @@ from django.utils.safestring import SafeString
 from collection.filters import (
     ColorMode,
     ColorsMatch,
+    CommanderColors,
     Condition,
     LocationIs,
     ManaValueBetween,
     NameContains,
+    PriceBetween,
     RarityIn,
     SetIs,
     TypeHasWords,
@@ -52,6 +54,7 @@ _COLOR_MODE_NOTES = {
     ColorMode.INCLUDING.value: "These and maybe more",
     ColorMode.AT_MOST.value: "Nothing outside these",
 }
+_CURRENCY_SIGNS = {"eur": "€", "usd": "$"}
 _RARITIES = ["common", "uncommon", "rare", "mythic", "special", "bonus"]
 
 
@@ -150,6 +153,12 @@ class FilterForm(forms.Form):
         widget=forms.CheckboxSelectMultiple,
     )
     color_mode = PopoverChoiceField(label="Colour match", required=False, choices=_COLOR_MODES)
+    commander = forms.MultipleChoiceField(
+        label="Commander colours",
+        required=False,
+        choices=_COLORS,
+        widget=forms.CheckboxSelectMultiple,
+    )
     type = forms.CharField(label="Type and subtype", required=False, max_length=200)
     rarity = forms.MultipleChoiceField(
         required=False,
@@ -163,10 +172,17 @@ class FilterForm(forms.Form):
     mv_max = forms.DecimalField(
         label="Maximum mana value", required=False, min_value=0, max_digits=9, decimal_places=1
     )
+    price_min = forms.DecimalField(required=False, min_value=0, max_digits=10, decimal_places=2)
+    price_max = forms.DecimalField(required=False, min_value=0, max_digits=10, decimal_places=2)
     location = PopoverChoiceField(required=False)
 
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
+    def __init__(self, *args: Any, currency: str, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
+        # The range is in the currency that the list shows.
+        self.currency = currency
+        sign = _CURRENCY_SIGNS[currency]
+        self.fields["price_min"].label = f"Minimum price ({sign})"
+        self.fields["price_max"].label = f"Maximum price ({sign})"
         # Read when the form is built, not when the module is imported: they change with imports.
         sets = owned_sets()
         _set_choices(self, "set", "Any set", sets)
@@ -176,10 +192,11 @@ class FilterForm(forms.Form):
 
     def clean(self) -> dict[str, Any]:
         data = super().clean() or {}
-        minimum: Decimal | None = data.get("mv_min")
-        maximum: Decimal | None = data.get("mv_max")
-        if minimum is not None and maximum is not None and minimum > maximum:
-            self.add_error("mv_max", "The maximum is lower than the minimum.")
+        for name in ("mv", "price"):
+            minimum: Decimal | None = data.get(f"{name}_min")
+            maximum: Decimal | None = data.get(f"{name}_max")
+            if minimum is not None and maximum is not None and minimum > maximum:
+                self.add_error(f"{name}_max", "The maximum is lower than the minimum.")
 
         colors: list[str] = data.get("color", [])
         at_most = data.get("color_mode") == ColorMode.AT_MOST
@@ -200,6 +217,8 @@ class FilterForm(forms.Form):
                     ColorMode(data["color_mode"] or ColorMode.EXACT),
                 )
             )
+        if data["commander"]:
+            conditions.append(CommanderColors(frozenset(data["commander"]) - {_COLORLESS}))
         words = tuple(word for word in data["type"].split() if word not in _TYPE_SEPARATORS)
         if words:
             conditions.append(TypeHasWords(words))
@@ -209,6 +228,8 @@ class FilterForm(forms.Form):
             conditions.append(SetIs(data["set"]))
         if data["mv_min"] is not None or data["mv_max"] is not None:
             conditions.append(ManaValueBetween(data["mv_min"], data["mv_max"]))
+        if data["price_min"] is not None or data["price_max"] is not None:
+            conditions.append(PriceBetween(self.currency, data["price_min"], data["price_max"]))
         if data["location"]:
             conditions.append(LocationIs(int(data["location"])))
         return conditions

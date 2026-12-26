@@ -116,7 +116,7 @@
   .mana { @apply inline size-4; }
   .pages { @apply flex items-center gap-4 text-sm text-muted; }
   /* The boxes of a multiple choice, in a row that wraps. Django gives the list the field's ID. */
-  .filters #id_color, .filters #id_rarity { @apply grid grid-cols-2 gap-x-3 gap-y-1.5 py-1; }
+  .filters #id_color, .filters #id_commander, .filters #id_rarity { @apply grid grid-cols-2 gap-x-3 gap-y-1.5 py-1; }
 
   button.secondary { @apply border-field-line bg-surface text-ink hover:bg-page; }
   /* A dropdown: the button that shows the choice, and the panel of radios. */

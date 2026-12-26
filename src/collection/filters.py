@@ -15,6 +15,19 @@ from uuid import UUID
 
 from django.db.models import Q
 
+from collection.models import Finish
+
+# The column of `Card` with the price of each finish (ADR 0010). A finish that is not listed
+# has no price in that currency. The price shown and the price filtered both come from here.
+PRICE_COLUMNS: dict[str, dict[Finish, str]] = {
+    "eur": {Finish.NORMAL: "price_eur", Finish.FOIL: "price_eur_foil"},
+    "usd": {
+        Finish.NORMAL: "price_usd",
+        Finish.FOIL: "price_usd_foil",
+        Finish.ETCHED: "price_usd_etched",
+    },
+}
+
 
 class ColorMode(StrEnum):
     """How the chosen colours compare with the colours of a card, as in Scryfall."""
@@ -38,6 +51,19 @@ class NameContains:
 class ColorsMatch:
     colors: frozenset[str]  # letters of WUBRG; empty means colourless, in every mode
     mode: ColorMode
+
+
+@dataclass(frozen=True)
+class CommanderColors:
+    # Letters of WUBRG. The colour identity of a card must be inside them; empty means colourless.
+    colors: frozenset[str]
+
+
+@dataclass(frozen=True)
+class PriceBetween:
+    currency: str  # a key of `PRICE_COLUMNS`
+    minimum: Decimal | None  # both ends are included
+    maximum: Decimal | None
 
 
 @dataclass(frozen=True)
@@ -70,6 +96,8 @@ Condition = (
     CardIs
     | NameContains
     | ColorsMatch
+    | CommanderColors
+    | PriceBetween
     | TypeHasWords
     | RarityIn
     | SetIs
@@ -110,6 +138,19 @@ def to_q(condition: Condition) -> Q:
             if mode == ColorMode.EXACT:
                 q &= Q(card__colors__contained_by=color_list) & Q(card__colors__contains=color_list)
             return q
+        case CommanderColors(colors):
+            return Q(card__color_identity__contained_by=list(colors))
+        case PriceBetween(currency, minimum, maximum):
+            # A copy without a price matches nothing: no comparison with NULL is true in SQL.
+            any_finish = Q()
+            for finish, column in PRICE_COLUMNS[currency].items():
+                in_range = Q(finish=finish)
+                if minimum is not None:
+                    in_range &= Q(**{f"card__{column}__gte": minimum})
+                if maximum is not None:
+                    in_range &= Q(**{f"card__{column}__lte": maximum})
+                any_finish |= in_range
+            return any_finish
         case TypeHasWords(words):
             q = Q()
             for word in words:

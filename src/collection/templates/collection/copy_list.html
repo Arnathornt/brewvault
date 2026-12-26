@@ -14,7 +14,7 @@
   {% if currency == "usd" %}<input type="hidden" name="currency" value="usd">{% endif %}
   {% if sort %}<input type="hidden" name="sort" value="{{ sort }}">{% endif %}
   {% for field in form %}
-  <div{% if field.name != 'mv_min' and field.name != 'mv_max' %} class="col-span-2"{% endif %}>{{ field.as_field_group }}</div>
+  <div{% if field.name not in half_width %} class="col-span-2"{% endif %}>{{ field.as_field_group }}</div>
   {% endfor %}
   {# Stays in sight while the panel scrolls. #}
   <div class="col-span-2 lg:sticky lg:-bottom-4 -my-2 flex items-center gap-4 bg-surface py-2">

@@ -82,9 +82,9 @@ def movement_new(request: HttpRequest) -> HttpResponse:
 
 
 def _render_copy_list(request: HttpRequest, move_form: MoveForm) -> HttpResponse:
-    form = FilterForm(request.GET)
-    # Not a filter: it only chooses which price is shown.
+    # Not a filter, but it is the currency of the price range.
     currency = "usd" if request.GET.get("currency") == "usd" else "eur"
+    form = FilterForm(request.GET, currency=currency)
     sort, descending = _sort(request.GET.get("sort", ""))
     order = f"-{sort}" if descending else sort
     # How the list is shown, not which copies are in it: "Clear filters" keeps it.
@@ -94,13 +94,15 @@ def _render_copy_list(request: HttpRequest, move_form: MoveForm) -> HttpResponse
     }
     context: dict[str, Any] = {
         "form": form,
+        # The two ends of a range share a line.
+        "half_width": ("mv_min", "mv_max", "price_min", "price_max"),
         "move_form": move_form,
         "currency": currency,
         "sort": shown["sort"],
         "shown": urlencode({key: value for key, value in shown.items() if value}),
         "columns": {key: _column(key, sort, descending) for key in SORT_COLUMNS},
-        # Ordered by price, the other currency puts other rows on each page.
-        "currency_page": None if sort == "price" else request.GET.get("page"),
+        # With a price order or range, the other currency puts other rows on each page.
+        "currency_page": None if _by_price(request, sort) else request.GET.get("page"),
     }
     if form.is_valid():
         conditions = form.conditions()
@@ -113,6 +115,11 @@ def _render_copy_list(request: HttpRequest, move_form: MoveForm) -> HttpResponse
         context["filtered"] = bool(conditions)
     status = 422 if form.errors or move_form.errors else 200
     return render(request, "collection/copy_list.html", context, status=status)
+
+
+def _by_price(request: HttpRequest, sort: str) -> bool:
+    """Whether the rows of the list depend on the currency."""
+    return sort == "price" or any(request.GET.get(name) for name in ("price_min", "price_max"))
 
 
 def _sort(value: str) -> tuple[str, bool]:

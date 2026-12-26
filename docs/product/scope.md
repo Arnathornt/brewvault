@@ -69,6 +69,23 @@ Designed with the owner on 2026-12-26:
   updates it and adds focus, closing and a search box for long lists. It is one
   widget (`collection/widgets.py`): go back to `<select>` once browsers can style it.
 
+### F1b Complete
+
+Agreed with the owner on 2026-12-26: one pull request per slice, in this order.
+
+1. Price range and commander colour filters
+2. Add copies by hand
+3. Edit copies
+4. Import a single box from a CSV
+5. Rules text filter
+6. Oracle tags
+7. Drag and drop
+
+The price range is in the currency that the list shows, without conversion. It compares the price of one copy in
+its finish, both ends included, and leaves out copies with no price. The commander filter shows the cards whose
+colour identity is inside the ticked colours, colourless ones included. It does not check whether a card is
+legal in Commander.
+
 **Card images** will be shown in a later phase, not chosen yet. The design slice does not include them: the
 catalog does not store their addresses.
 
