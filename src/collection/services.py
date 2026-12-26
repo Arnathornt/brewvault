@@ -26,10 +26,9 @@ from django.db.models.functions import Collate
 from django.utils import timezone
 
 from catalog.services import CardPrices, current_prices, last_load_at, missing_cards
-from collection.filters import Condition, to_q
+from collection.filters import PRICE_COLUMNS, Condition, to_q
 from collection.models import (
     Copy,
-    Finish,
     Import,
     Location,
     MovedCopy,
@@ -441,16 +440,8 @@ def list_copies(
             quantity=Count("id"),
             # A move names the copies, so sending it twice cannot move more of them.
             copy_ids=ArrayAgg("id", order_by="id"),
-            # Each finish has its own price, and there is no EUR price for etched (ADR 0010).
-            price_eur=Case(
-                When(finish=Finish.NORMAL, then=F("card__price_eur")),
-                When(finish=Finish.FOIL, then=F("card__price_eur_foil")),
-            ),
-            price_usd=Case(
-                When(finish=Finish.NORMAL, then=F("card__price_usd")),
-                When(finish=Finish.FOIL, then=F("card__price_usd_foil")),
-                When(finish=Finish.ETCHED, then=F("card__price_usd_etched")),
-            ),
+            price_eur=_price("eur"),
+            price_usd=_price("usd"),
             price_is_old=ExpressionWrapper(
                 Q(card__missing_since__isnull=False), output_field=BooleanField()
             ),
@@ -506,6 +497,16 @@ def _clean_location_name(name: str) -> str:
 
 def _name_in_use(name: str) -> LocationNameError:
     return LocationNameError(f"There is already a location called {name}.")
+
+
+def _price(currency: str) -> Case:
+    """The price of a copy: the one of its finish, or nothing if the currency has none."""
+    return Case(
+        *(
+            When(finish=finish, then=F(f"card__{column}"))
+            for finish, column in PRICE_COLUMNS[currency].items()
+        )
+    )
 
 
 def _matching(conditions: list[Condition]) -> QuerySet[Copy]:
