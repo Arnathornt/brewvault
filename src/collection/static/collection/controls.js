@@ -21,10 +21,13 @@ for (const select of document.querySelectorAll("[data-select]")) {
   search.hidden = options.length < SEARCH_FROM;
   search.addEventListener("input", filter);
 
-  panel.addEventListener("change", (event) => {
-    if (event.target === search) return;
-    value.textContent = event.target.closest("label").querySelector(".select-title").textContent;
-  });
+  const showChoice = () => {
+    const chosen = panel.querySelector('input[type="radio"]:checked');
+    if (chosen) value.textContent = chosen.closest("label").querySelector(".select-title").textContent;
+  };
+  panel.addEventListener("change", showChoice);
+  // A browser may restore the radios on reload or Back, but not the text of the button.
+  window.addEventListener("pageshow", showChoice);
 
   panel.addEventListener("toggle", (event) => {
     if (event.newState !== "open") return;
@@ -46,9 +49,13 @@ for (const select of document.querySelectorAll("[data-select]")) {
     if (event.key !== "Enter") return;
     // Enter would send the whole form.
     event.preventDefault();
-    const radio = event.target === search ? visible()[0]?.querySelector("input") : event.target;
-    if (!radio) return;
-    if (!radio.checked) radio.click();
+    let radio = event.target;
+    if (event.target === search) {
+      // With nothing typed, Enter only closes. A search never picks "Any set" and the like.
+      const match = search.value.trim() && visible().find((option) => !("empty" in option.dataset));
+      radio = match ? match.querySelector("input") : null;
+    }
+    if (radio && !radio.checked) radio.click();
     close();
   });
 
@@ -69,6 +76,8 @@ if (selectAll) {
     const text = `${ticked} ${ticked === 1 ? "row" : "rows"} selected`;
     count.textContent = text;
     status.textContent = text;
+    selectAll.checked = ticked > 0 && ticked === rows.length;
+    selectAll.indeterminate = ticked > 0 && ticked < rows.length;
   };
 
   selectAll.hidden = false;
