@@ -13,10 +13,12 @@ from catalog.services import CardData, load_cards
 from collection.filters import (
     ColorMode,
     ColorsMatch,
+    CommanderColors,
     Condition,
     LocationIs,
     ManaValueBetween,
     NameContains,
+    PriceBetween,
     RarityIn,
     SetIs,
     TypeHasWords,
@@ -368,3 +370,144 @@ def test_a_renamed_set_is_offered_once(client: Client) -> None:
     body = client.get("/copies/").content.decode()
 
     assert body.count('value="aaa"') == 1
+
+
+def priced(number: int, name: str, eur: str, usd: str, identity: str = "") -> CardData:
+    return replace(
+        card(number, name),
+        price_eur=Decimal(eur),
+        price_usd=Decimal(usd),
+        color_identity=list(identity),
+    )
+
+
+@pytest.fixture
+def prices() -> None:
+    load_cards(
+        [
+            priced(1, "Cheap", "1.00", "9.00"),
+            priced(2, "Middle", "5.00", "5.00"),
+            priced(3, "Dear", "9.00", "1.00"),
+        ]
+    )
+    for number in (1, 2, 3):
+        add(number)
+
+
+@pytest.mark.parametrize(
+    ("currency", "minimum", "maximum", "found"),
+    [
+        ("eur", "5", None, {"Middle", "Dear"}),
+        ("eur", None, "5", {"Cheap", "Middle"}),
+        ("eur", "5", "5", {"Middle"}),
+        ("usd", "5", None, {"Cheap", "Middle"}),
+    ],
+)
+def test_price_between_uses_the_currency_and_includes_both_ends(
+    prices: None, currency: str, minimum: str | None, maximum: str | None, found: set[str]
+) -> None:
+    condition = PriceBetween(
+        currency,
+        Decimal(minimum) if minimum else None,
+        Decimal(maximum) if maximum else None,
+    )
+
+    assert names(condition) == found
+    assert count_copies([condition]) == len(found)
+
+
+def test_the_price_filtered_is_the_one_of_the_finish() -> None:
+    load_cards(CARDS)  # normal EUR 4, foil EUR 5
+    add(1)
+    add(1, finish="foil")
+
+    found = rows(PriceBetween("eur", Decimal("5"), None))
+
+    assert [row["finish"] for row in found] == ["foil"]
+
+
+def test_a_copy_without_a_price_is_not_in_any_range() -> None:
+    load_cards(CARDS)  # no EUR price for etched, USD 3
+    add(1, finish="etched")
+
+    assert rows(PriceBetween("eur", None, Decimal("1000"))) == []
+    assert len(rows(PriceBetween("usd", None, Decimal("3")))) == 1
+
+
+@pytest.fixture
+def identities() -> None:
+    load_cards(
+        [
+            priced(1, "Blue", "1", "1", "U"),
+            priced(2, "Black", "1", "1", "B"),
+            priced(3, "Dimir", "1", "1", "UB"),
+            priced(4, "Izzet", "1", "1", "UR"),
+            priced(5, "Colourless", "1", "1", ""),
+            # No colour, but a blue symbol in its rules text.
+            priced(6, "Blue Relic", "1", "1", "U"),
+        ]
+    )
+    for number in range(1, 7):
+        add(number)
+
+
+@pytest.mark.parametrize(
+    ("colors", "found"),
+    [
+        ("UB", {"Blue", "Black", "Dimir", "Colourless", "Blue Relic"}),
+        ("W", {"Colourless"}),
+        ("", {"Colourless"}),
+    ],
+)
+def test_commander_colors_keep_the_identities_inside_them(
+    identities: None, colors: str, found: set[str]
+) -> None:
+    assert names(CommanderColors(frozenset(colors))) == found
+
+
+@pytest.mark.parametrize(
+    ("ticked", "found"),
+    [(["C"], {"Colourless"}), (["C", "B"], {"Black", "Colourless"})],
+)
+def test_the_page_filters_by_commander_colors(
+    client: Client, identities: None, ticked: list[str], found: set[str]
+) -> None:
+    status, _, listed = get(client, commander=ticked)
+
+    assert (status, listed) == (200, found)
+
+
+def test_the_page_filters_by_price_in_the_currency_shown(client: Client, prices: None) -> None:
+    status, euros, listed = get(client, price_min="5", price_max="9")
+    _, dollars, listed_in_usd = get(client, price_min="5", price_max="9", currency="usd")
+
+    assert status == 200
+    assert listed == {"Middle", "Dear"}
+    assert listed_in_usd == {"Cheap", "Middle"}
+    assert "Minimum price (€)" in euros
+    assert "Minimum price ($)" in dollars
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        {"price_min": "5", "price_max": "2"},
+        {"price_min": "-1"},
+        {"price_max": "abc"},
+        {"commander": ["X"]},
+    ],
+)
+def test_an_invalid_price_or_commander_shows_an_error(
+    client: Client, prices: None, query: dict[str, str | list[str]]
+) -> None:
+    status, body, listed = get(client, **query)
+
+    assert status == 422
+    assert 'class="errorlist' in body
+    assert listed == set()
+
+
+def test_a_new_currency_starts_at_page_1_with_a_price_range(client: Client, prices: None) -> None:
+    body = client.get("/copies/", {"price_min": "1", "page": "2"}).content.decode()
+
+    assert 'href="/copies/?price_min=1&amp;currency=usd"' in body
