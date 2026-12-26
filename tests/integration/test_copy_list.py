@@ -518,3 +518,13 @@ def test_the_results_area_names_the_invalid_filter(client: Client) -> None:
     body = client.get("/copies/", {"price_min": "5", "price_max": "2"}).content.decode()
 
     assert "<li>Maximum price (€): The maximum is lower than the minimum.</li>" in body
+
+
+def test_the_currency_can_be_changed_when_a_price_range_finds_nothing(client: Client) -> None:
+    load_cards(CARDS)
+    add(1, finish="etched")  # no EUR price
+
+    body = client.get("/copies/", {"price_min": "1"}).content.decode()
+
+    assert "No copies match" in body
+    assert 'href="/copies/?price_min=1&amp;currency=usd"' in body
