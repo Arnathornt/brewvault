@@ -511,3 +511,10 @@ def test_a_new_currency_starts_at_page_1_with_a_price_range(client: Client, pric
     body = client.get("/copies/", {"price_min": "1", "page": "2"}).content.decode()
 
     assert 'href="/copies/?price_min=1&amp;currency=usd"' in body
+
+
+def test_the_results_area_names_the_invalid_filter(client: Client) -> None:
+    # The filter panel scrolls, so the error next to its field can be out of sight.
+    body = client.get("/copies/", {"price_min": "5", "price_max": "2"}).content.decode()
+
+    assert "<li>Maximum price (€): The maximum is lower than the minimum.</li>" in body
