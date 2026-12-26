@@ -237,3 +237,21 @@ def test_fails_on_an_empty_file(tmp_path: Path, contents: bytes) -> None:
 
     with pytest.raises(ScryfallError, match="empty"):
         list(read_cards(path))
+
+
+def test_the_mana_cost_and_colour_identity_are_read(tmp_path: Path) -> None:
+    raw = raw_card(mana_cost="{1}{W}", color_identity=["W"])
+
+    [card] = read_cards(write_bulk(tmp_path / "bulk.gz", raw))
+
+    assert card.mana_cost == "{1}{W}"
+    assert card.color_identity == ["W"]
+
+
+def test_the_costs_of_both_faces_are_joined(tmp_path: Path) -> None:
+    faces = [{"mana_cost": "{2}{U}"}, {"mana_cost": ""}, {"mana_cost": "{B}"}]
+    raw = raw_card(card_faces=faces)
+
+    [card] = read_cards(write_bulk(tmp_path / "bulk.gz", raw))
+
+    assert card.mana_cost == "{2}{U} // {B}"
