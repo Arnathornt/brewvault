@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load display static %}
 
-{% block title %}Copies · brewvault{% endblock %}
+{% block title %}Copies · BrewVault{% endblock %}
 
 {% block content %}
 <h1>Copies</h1>
@@ -11,19 +11,26 @@
 
 <div class="lg:grid lg:grid-cols-[17rem_minmax(0,1fr)] lg:items-start lg:gap-5">
 <form method="get" action="{% url 'collection:copy-list' %}" aria-label="Filters" class="filters card grid grid-cols-2 items-start gap-x-3 gap-y-4 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto">
+  {% if currency == "usd" %}<input type="hidden" name="currency" value="usd">{% endif %}
   {% for field in form %}
   <div{% if field.name != 'mv_min' and field.name != 'mv_max' %} class="col-span-2"{% endif %}>{{ field.as_field_group }}</div>
   {% endfor %}
   {# Stays in sight while the panel scrolls. #}
   <div class="col-span-2 lg:sticky lg:-bottom-4 -my-2 flex items-center gap-4 bg-surface py-2">
     <button type="submit">Search</button>
-    <a href="{% url 'collection:copy-list' %}">Clear filters</a>
+    <a href="{% url 'collection:copy-list' %}{% if currency == "usd" %}?currency=usd{% endif %}">Clear filters</a>
   </div>
 </form>
 
 <div>
 {% if page %}
-<p>{{ total }} cop{{ total|pluralize:"y,ies" }} found.</p>
+<div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+  <p class="mb-0">{{ total }} cop{{ total|pluralize:"y,ies" }} found.</p>
+  <nav aria-label="Price currency" class="toggle">
+    <a href="{% url 'collection:copy-list' %}{% querystring currency=None %}"{% if currency == "eur" %} aria-current="true"{% endif %}>EUR €</a>
+    <a href="{% url 'collection:copy-list' %}{% querystring currency='usd' %}"{% if currency == "usd" %} aria-current="true"{% endif %}>USD $</a>
+  </nav>
+</div>
 <form method="post" action="{% url 'collection:movement-new' %}{% querystring %}">
 {% csrf_token %}
 <div class="table-box">
@@ -40,8 +47,7 @@
       <th scope="col">Details</th>
       <th scope="col">Location</th>
       <th scope="col">Copies</th>
-      <th scope="col" class="price">EUR each</th>
-      <th scope="col" class="price">USD each</th>
+      <th scope="col" class="price">Price each</th>
     </tr>
   </thead>
   <tbody>
@@ -57,8 +63,7 @@
         <input type="number" name="{{ row.quantity_name }}" value="{{ row.chosen }}" min="1" max="{{ row.quantity }}" aria-label="Copies to move of {{ row.label }}" class="quantity max-w-20">
         </div>
       </td>
-      <td class="price">{{ row.price_eur|eur }}{% if row.price_is_old %} <span class="meta">(old price)</span>{% endif %}</td>
-      <td class="price">{{ row.price_usd|usd }}{% if row.price_is_old %} <span class="meta">(old price)</span>{% endif %}</td>
+      <td class="price">{% if currency == "usd" %}{{ row.price_usd|usd }}{% else %}{{ row.price_eur|eur }}{% endif %}{% if row.price_is_old %} <span class="meta">(old price)</span>{% endif %}</td>
     </tr>
     {% endfor %}
   </tbody>

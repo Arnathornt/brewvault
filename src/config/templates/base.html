@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <title>{% block title %}brewvault{% endblock %}</title>
+  <title>{% block title %}BrewVault{% endblock %}</title>
   <link rel="stylesheet" href="{% static 'app.css' %}">
 </head>
 <body>
   {% with current_view=request.resolver_match.url_name %}
   <header class="border-b border-line bg-surface">
     <div class="mx-auto flex max-w-[110rem] flex-wrap items-center gap-x-8 gap-y-2 px-4 py-2">
-      <span class="text-base font-semibold">brew<span class="text-accent">vault</span></span>
+      <span class="text-base font-semibold">Brew<span class="text-accent">Vault</span></span>
       <nav aria-label="Main" class="flex gap-1">
         {% url 'collection:copy-list' as copies_url %}
         {% url 'collection:location-list' as locations_url %}

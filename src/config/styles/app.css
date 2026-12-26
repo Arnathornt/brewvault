@@ -140,6 +140,11 @@
   .select-option[data-empty] { @apply mb-1 border-b border-line; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
   .select-title { @apply block; }
 
+  /* Two links that look like one switch. */
+  .toggle { @apply inline-flex gap-1 rounded-md border border-field-line bg-surface p-0.5; }
+  .toggle a { @apply rounded px-3 py-1 text-xs font-medium text-muted no-underline hover:text-ink; }
+  .toggle a[aria-current="true"] { @apply bg-accent text-accent-ink; }
+
   /* A second line under the main value of a cell. */
   .meta { @apply block text-xs font-normal whitespace-nowrap text-muted; }
   .price { @apply text-right; }

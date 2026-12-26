@@ -81,7 +81,9 @@ def movement_new(request: HttpRequest) -> HttpResponse:
 
 def _render_copy_list(request: HttpRequest, move_form: MoveForm) -> HttpResponse:
     form = FilterForm(request.GET)
-    context: dict[str, Any] = {"form": form, "move_form": move_form}
+    # Not a filter: it only chooses which price is shown.
+    currency = "usd" if request.GET.get("currency") == "usd" else "eur"
+    context: dict[str, Any] = {"form": form, "move_form": move_form, "currency": currency}
     if form.is_valid():
         conditions = form.conditions()
         paginator = Paginator(list_copies(conditions), _ROWS_PER_PAGE)

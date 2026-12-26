@@ -58,7 +58,8 @@ Designed with the owner on 2026-12-26:
 
 - A modern tool: neutral greys, one violet accent, system sans-serif, light and dark.
 - A slim top bar. On the copy list the filters are at the side and the table takes the rest.
-- Identical copies share a row of 7 columns. The quantity box and the move bar appear when a row is ticked.
+- Identical copies share a row of 6 columns, with one price in the currency chosen above the table (EUR
+  unless the URL says `currency=usd`). The quantity box and the move bar appear when a row is ticked.
 - A dropdown is a button that opens a popover of radios, so that it looks the same in Firefox, which does not
   let CSS style the menu of a native `<select>` by default. It opens, chooses and sends without JavaScript,
   although its button then keeps the old text until the page is sent. `collection/static/collection/controls.js`
