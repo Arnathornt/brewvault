@@ -44,6 +44,7 @@
         <input type="checkbox" id="select-all" aria-label="Select all rows on this page" hidden>
       </th>
       <th scope="col">Card</th>
+      <th scope="col">Mana</th>
       <th scope="col">Details</th>
       <th scope="col">Location</th>
       <th scope="col">Copies</th>
@@ -55,6 +56,7 @@
     <tr>
       <td><input type="checkbox" name="row" value="{{ row.value }}" aria-label="Select {{ row.label }}"{% if row.ticked %} checked{% endif %}><input type="hidden" name="{{ row.from_name }}" value="{{ row.location_id }}"></td>
       <th scope="row"><a href="{% url 'collection:card-detail' row.card_id %}">{{ row.name }}</a> <span class="meta">{{ row.set_code|upper }} · <span>{{ row.collector_number }}</span></span></th>
+      <td class="mana-cell">{{ row.mana_cost|mana }}{% with identity=row.color_identity|identity_beyond:row.mana_cost %}{% if identity %} <span class="meta">Identity {{ identity }}</span>{% endif %}{% endwith %}</td>
       <td>{{ row.finish|label }} <span class="meta">{{ row.language|upper }} · {{ row.condition|label }}</span></td>
       <td>{{ row.location_name }}</td>
       <td>

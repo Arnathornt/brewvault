@@ -149,6 +149,9 @@
   /* A second line under the main value of a cell. */
   .meta { @apply block text-xs font-normal whitespace-nowrap text-muted; }
   .price { @apply text-right; }
+  .mana-cell { @apply whitespace-nowrap; }
+  .mana-cell .mana { @apply mr-0.5; }
+  .mana-cell .meta { @apply mt-0.5; }
 
   /* The bar must not cover the row that has the focus. */
   html:has(input[name="row"]:checked) { scroll-padding-bottom: 7rem; }

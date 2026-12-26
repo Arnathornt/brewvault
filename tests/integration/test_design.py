@@ -1,6 +1,7 @@
 """The shared layout and the readable values of the design slice."""
 
 import re
+from dataclasses import replace
 from decimal import Decimal
 from uuid import UUID
 
@@ -117,7 +118,7 @@ def test_the_copy_list_puts_each_card_in_few_columns(client: Client) -> None:
     head = body[body.index("<thead>") : body.index("</thead>")]
     cells = re.findall(r"<th[ >].*?</th>", head, re.DOTALL)
     headers = [" ".join(strip_tags(cell).split()) for cell in cells]
-    assert headers == ["Move", "Card", "Details", "Location", "Copies", "Price each"]
+    assert headers == ["Move", "Card", "Mana", "Details", "Location", "Copies", "Price each"]
     card_cell = re.search(r'<th scope="row">(.*?)</th>', body, re.DOTALL)
     assert card_cell
     assert " ".join(strip_tags(card_cell[1]).split()) == "Same Name TST · 7"
@@ -194,3 +195,27 @@ def test_stylesheet_and_script_addresses_carry_a_version(client: Client) -> None
 
     assert re.search(r'src="/static/collection/controls\.js\?v=[0-9a-f]+"', body)
     assert re.search(r'href="/static/app\.css\?v=[0-9a-f]+"', body)
+
+
+def mana_cell(client: Client, mana_cost: str, color_identity: list[str]) -> str:
+    own("1")
+    load_cards([replace(card(1, "1"), mana_cost=mana_cost, color_identity=color_identity)])
+    body = client.get("/copies/").content.decode()
+    cell = re.search(r'<td class="mana-cell">(.*?)</td>', body, re.DOTALL)
+    assert cell
+    return cell[1]
+
+
+def test_the_copy_list_draws_the_mana_cost(client: Client) -> None:
+    cell = mana_cell(client, mana_cost="{1}{G}", color_identity=["G"])
+
+    assert 'alt="1"' in cell and 'alt="Green"' in cell
+    # The cost already shows the whole identity.
+    assert "Identity" not in cell
+
+
+def test_the_identity_is_shown_when_the_cost_does_not_tell_it(client: Client) -> None:
+    cell = mana_cell(client, mana_cost="", color_identity=["U", "R"])
+
+    assert "Identity" in cell
+    assert 'alt="Blue"' in cell and 'alt="Red"' in cell

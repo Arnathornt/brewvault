@@ -1,7 +1,7 @@
 """Public interface of the catalog (ADR 0001). Other modules import from here only."""
 
 from collections.abc import Iterable
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, field, fields
 from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
@@ -32,6 +32,8 @@ class CardData:
     price_usd_etched: Decimal | None
     price_eur: Decimal | None
     price_eur_foil: Decimal | None
+    mana_cost: str = ""
+    color_identity: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -52,7 +54,7 @@ class LoadResult:
     missing: int  # stored cards that were not in this load; they are kept
 
 
-_COLUMNS = [field.name for field in fields(CardData)]
+_COLUMNS = [column.name for column in fields(CardData)]
 _UPDATED = [column for column in _COLUMNS if column != "scryfall_id"]
 _ALL = ", ".join(_COLUMNS)
 
@@ -110,7 +112,7 @@ def last_load_at() -> datetime | None:
 
 def current_prices(ids: Iterable[UUID]) -> dict[UUID, CardPrices]:
     """The prices of the given cards. Cards with old prices are left out (ADR 0016)."""
-    names = [field.name for field in fields(CardPrices)]
+    names = [column.name for column in fields(CardPrices)]
     cards = Card.objects.filter(pk__in=set(ids), missing_since__isnull=True)
     return {pk: CardPrices(*prices) for pk, *prices in cards.values_list("pk", *names)}
 

@@ -413,6 +413,8 @@ def list_copies(conditions: list[Condition]) -> QuerySet[Copy, Any]:
             name=F("card__name"),
             set_code=F("card__set_code"),
             collector_number=F("card__collector_number"),
+            mana_cost=F("card__mana_cost"),
+            color_identity=F("card__color_identity"),
             location_name=F("location__name"),
         )
         .annotate(

@@ -11,6 +11,9 @@ class Card(models.Model):
     lang = models.TextField()
     type_line = models.TextField()
     colors = ArrayField(models.TextField())
+    # As Scryfall writes it, such as "{2}{U}"; faces are joined by "//" (ADR 0021).
+    mana_cost = models.TextField(blank=True, default="")
+    color_identity = ArrayField(models.TextField(), default=list)
     mana_value = models.DecimalField(max_digits=9, decimal_places=1)
     rarity = models.TextField()
     set_code = models.TextField()
