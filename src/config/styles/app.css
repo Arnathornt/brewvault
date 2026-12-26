@@ -3,35 +3,35 @@
 @source "../templates";
 @source "../../collection/templates";
 
-/* Warm paper and brass in light; a dark cellar in dark. The system chooses. */
+/* Neutral greys and one violet accent, light and dark. The system chooses. */
 :root {
   color-scheme: light dark;
-  --page: #faf7f2;
+  --page: #f6f7f9;
   --surface: #ffffff;
-  --ink: #241c2e;
-  --muted: #6b6175;
-  --line: #e4ddd2;
-  --field-line: #8a8094; /* at least 3:1 against the field, so it can be seen */
-  --accent: #6d28a8;
+  --ink: #1f2328;
+  --muted: #59636e;
+  --line: #d8dee4;
+  --field-line: #868f99; /* at least 3:1 against the field, so it can be seen */
+  --accent: #6d28d9;
   --accent-ink: #ffffff;
-  --brass: #a8701a;
   --danger: #b3261e;
-  --good: #1e6b45;
+  --good: #1a7f37;
+  --tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='%23ffffff' stroke-width='2.2'/%3E%3C/svg%3E");
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --page: #17121d;
-    --surface: #211a29;
-    --ink: #ece6f2;
-    --muted: #a99fb5;
-    --line: #382f43;
-    --field-line: #7d7291;
-    --accent: #c59cf2;
-    --accent-ink: #1d1228;
-    --brass: #e0b15c;
+    --page: #0d1117;
+    --surface: #151b23;
+    --ink: #e6edf3;
+    --muted: #9198a1;
+    --line: #2f3742;
+    --field-line: #6e7681;
+    --accent: #b197fc;
+    --accent-ink: #140d26;
     --danger: #ff9d94;
-    --good: #82d3a5;
+    --good: #6fd08c;
+    --tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='%23140d26' stroke-width='2.2'/%3E%3C/svg%3E");
   }
 }
 
@@ -44,17 +44,15 @@
   --color-field-line: var(--field-line);
   --color-accent: var(--accent);
   --color-accent-ink: var(--accent-ink);
-  --color-brass: var(--brass);
   --color-danger: var(--danger);
   --color-good: var(--good);
-  --font-display: ui-serif, Georgia, "Times New Roman", serif;
 }
 
 /* Elements that repeat on every page are styled once, here. */
 @layer base {
-  body { @apply bg-page text-ink antialiased; }
-  h1 { @apply mb-4 font-display text-3xl font-bold; }
-  h2 { @apply mt-8 mb-3 font-display text-xl font-bold; }
+  body { @apply bg-page text-sm text-ink antialiased; }
+  h1 { @apply mb-4 text-xl font-semibold; }
+  h2 { @apply mt-8 mb-3 text-base font-semibold; }
   p, ul { @apply mb-4; }
   ul { @apply list-disc pl-5; }
   a { @apply text-accent underline underline-offset-2 hover:no-underline; }
@@ -66,14 +64,28 @@
     @apply h-9 w-full rounded-md border border-field-line bg-surface px-3 text-ink;
   }
   input[type="number"] { @apply tabular-nums; }
-  input[type="checkbox"], input[type="radio"] { @apply size-4 align-middle accent-accent; }
+  /* Drawn here, because each browser draws its own differently. */
+  input[type="checkbox"], input[type="radio"] {
+    @apply size-4 shrink-0 cursor-pointer appearance-none border border-field-line bg-surface bg-center bg-no-repeat align-middle;
+  }
+  input[type="checkbox"] { @apply rounded; }
+  input[type="radio"] { @apply rounded-full; }
+  input[type="checkbox"]:checked { @apply border-accent bg-accent; background-image: var(--tick); }
+  input[type="radio"]:checked { @apply border-accent bg-accent; box-shadow: inset 0 0 0 3px var(--surface); }
+  input:disabled { @apply cursor-default opacity-50; }
+  @media (forced-colors: active) {
+    input[type="checkbox"], input[type="radio"] { appearance: auto; background-image: none; box-shadow: none; }
+  }
   /* Django writes each choice of a list as a label around its box. */
   label:has(> input) { @apply mb-0 flex items-center gap-2 text-ink; }
-  button, input[type="file"]::file-selector-button {
-    @apply cursor-pointer rounded-md border border-accent bg-accent px-4 py-1.5 font-medium text-accent-ink hover:opacity-90;
+  button {
+    @apply h-9 cursor-pointer rounded-md border border-accent bg-accent px-4 font-medium text-accent-ink hover:opacity-90;
+  }
+  input[type="file"]::file-selector-button {
+    @apply cursor-pointer rounded-md border border-field-line bg-surface px-3 py-1 font-medium text-ink;
   }
   input[type="file"]::file-selector-button { @apply mr-3; }
-  input[type="file"] { @apply h-auto py-1.5; }
+  input[type="file"] { @apply h-auto py-1; }
   .errorlist { @apply mb-2 list-none pl-0 text-sm font-medium text-danger; }
 
   /* A wide table scrolls inside its own box, not the whole page. */
@@ -85,6 +97,7 @@
   tbody th { @apply font-medium; }
   tbody tr:last-child > * { @apply border-b-0; }
   tbody tr:hover { @apply bg-page; }
+  tbody tr:has(input:checked) { @apply bg-accent/10; }
   td { @apply tabular-nums; }
 }
 
@@ -95,5 +108,17 @@
   .mana { @apply inline size-4; }
   .pages { @apply flex items-center gap-4 text-sm text-muted; }
   /* The boxes of a multiple choice, in a row that wraps. Django gives the list the field's ID. */
-  .filters #id_color, .filters #id_rarity { @apply flex flex-wrap gap-x-4 gap-y-1 py-1.5; }
+  .filters #id_color, .filters #id_rarity { @apply grid grid-cols-2 gap-x-3 gap-y-1.5 py-1; }
+
+  button.secondary { @apply border-field-line bg-surface text-ink hover:bg-page; }
+  /* A second line under the main value of a cell. */
+  .meta { @apply block text-xs font-normal whitespace-nowrap text-muted; }
+  .price { @apply text-right; }
+
+  /* The move controls appear when a row is ticked, or to show an error. */
+  .move-bar { @apply sticky bottom-3 z-10 hidden flex-wrap items-end gap-4 rounded-lg border border-field-line bg-surface p-3 shadow-lg; }
+  .move-bar[data-open], form:has(input[name="row"]:checked) .move-bar { @apply flex; }
+  /* Hidden, not removed: the column keeps its width, and a wrong number stays in sight. */
+  .quantity:not(:invalid) { @apply invisible; }
+  tr:has(input[name="row"]:checked) .quantity { @apply visible; }
 }

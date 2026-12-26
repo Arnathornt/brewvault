@@ -33,7 +33,7 @@
         {% if movement.can_undo %}
         <form method="post" action="{% url 'collection:movement-undo' movement.pk %}">
           {% csrf_token %}
-          <button type="submit" aria-label="Undo movement {{ movement.pk }}">Undo</button>
+          <button type="submit" class="secondary" aria-label="Undo movement {{ movement.pk }}">Undo</button>
         </form>
         {% elif movement.undone %}
         Undone

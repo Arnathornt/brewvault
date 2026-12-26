@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load display %}
+{% load display static %}
 
 {% block title %}Copies · brewvault{% endblock %}
 
@@ -9,81 +9,72 @@
 {# Above the filters: after a move, the page loads at the top. #}
 {{ move_form.non_field_errors }}
 
-<form method="get" action="{% url 'collection:copy-list' %}" class="filters card grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-4">
+<div class="lg:grid lg:grid-cols-[17rem_minmax(0,1fr)] lg:items-start lg:gap-5">
+<form method="get" action="{% url 'collection:copy-list' %}" aria-label="Filters" class="filters card grid grid-cols-2 items-start gap-x-3 gap-y-4 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto">
   {% for field in form %}
-  <div{% if field.name == 'color' or field.name == 'rarity' %} class="sm:col-span-2"{% endif %}>{{ field.as_field_group }}</div>
+  <div{% if field.name != 'mv_min' and field.name != 'mv_max' %} class="col-span-2"{% endif %}>{{ field.as_field_group }}</div>
   {% endfor %}
-  <div class="col-span-full flex items-center gap-4">
+  {# Stays in sight while the panel scrolls. #}
+  <div class="sticky -bottom-4 col-span-2 -my-2 flex items-center gap-4 bg-surface py-2">
     <button type="submit">Search</button>
     <a href="{% url 'collection:copy-list' %}">Clear filters</a>
   </div>
 </form>
 
+<div>
 {% if page %}
 <p>{{ total }} cop{{ total|pluralize:"y,ies" }} found.</p>
 <form method="post" action="{% url 'collection:movement-new' %}{% querystring %}">
 {% csrf_token %}
-<fieldset class="card flex flex-wrap items-end gap-4">
-  <legend class="sr-only">Move the ticked rows</legend>
-  <div>{{ move_form.location.as_field_group }}</div>
-  <div>{{ move_form.new_location.as_field_group }}</div>
-  <button type="submit">Move</button>
-</fieldset>
 <div class="table-box">
 <table>
   <caption>Copies</caption>
   <thead>
     <tr>
       <th scope="col">
-        Move
-        {# Shown by the script below: without JavaScript it would do nothing. #}
+        <span class="sr-only">Move</span>
+        {# Shown by the script: without JavaScript it would do nothing. #}
         <input type="checkbox" id="select-all" aria-label="Select all rows on this page" hidden>
       </th>
-      <th scope="col">Name</th>
-      <th scope="col">Set</th>
-      <th scope="col">Number</th>
-      <th scope="col">Finish</th>
-      <th scope="col">Language</th>
-      <th scope="col">Condition</th>
+      <th scope="col">Card</th>
+      <th scope="col">Details</th>
       <th scope="col">Location</th>
       <th scope="col">Copies</th>
-      <th scope="col">Price of one (EUR)</th>
-      <th scope="col">Price of one (USD)</th>
+      <th scope="col" class="price">EUR each</th>
+      <th scope="col" class="price">USD each</th>
     </tr>
   </thead>
   <tbody>
     {% for row in rows %}
     <tr>
       <td><input type="checkbox" name="row" value="{{ row.value }}" aria-label="Select {{ row.label }}"{% if row.ticked %} checked{% endif %}><input type="hidden" name="{{ row.from_name }}" value="{{ row.location_id }}"></td>
-      <th scope="row"><a href="{% url 'collection:card-detail' row.card_id %}">{{ row.name }}</a></th>
-      <td>{{ row.set_code|upper }}</td>
-      <td>{{ row.collector_number }}</td>
-      <td>{{ row.finish|label }}</td>
-      <td class="uppercase">{{ row.language }}</td>
-      <td>{{ row.condition|label }}</td>
+      <th scope="row"><a href="{% url 'collection:card-detail' row.card_id %}">{{ row.name }}</a> <span class="meta">{{ row.set_code|upper }} · <span>{{ row.collector_number }}</span></span></th>
+      <td>{{ row.finish|label }} <span class="meta">{{ row.language|upper }} · {{ row.condition|label }}</span></td>
       <td>{{ row.location_name }}</td>
       <td>
         <div class="flex items-center gap-2">
-        x{{ row.quantity }}
-        <input type="number" name="{{ row.quantity_name }}" value="{{ row.chosen }}" min="1" max="{{ row.quantity }}" aria-label="Copies to move of {{ row.label }}" class="max-w-20">
+        <span class="w-8">x{{ row.quantity }}</span>
+        <input type="number" name="{{ row.quantity_name }}" value="{{ row.chosen }}" min="1" max="{{ row.quantity }}" aria-label="Copies to move of {{ row.label }}" class="quantity max-w-20">
         </div>
       </td>
-      <td>{{ row.price_eur|eur }}{% if row.price_is_old %} (old price){% endif %}</td>
-      <td>{{ row.price_usd|usd }}{% if row.price_is_old %} (old price){% endif %}</td>
+      <td class="price">{{ row.price_eur|eur }}{% if row.price_is_old %} <span class="meta">(old price)</span>{% endif %}</td>
+      <td class="price">{{ row.price_usd|usd }}{% if row.price_is_old %} <span class="meta">(old price)</span>{% endif %}</td>
     </tr>
     {% endfor %}
   </tbody>
 </table>
 </div>
+{# After the table, so that Tab reaches it after the rows. #}
+<fieldset class="move-bar"{% if move_form.errors %} data-open{% endif %}>
+  <legend class="sr-only">Move the ticked rows</legend>
+  <p id="selected-count" class="mb-2 self-center font-medium" aria-hidden="true"></p>
+  <div>{{ move_form.location.as_field_group }}</div>
+  <div>{{ move_form.new_location.as_field_group }}</div>
+  <button type="submit">Move</button>
+</fieldset>
+<p id="selected-status" class="sr-only" aria-live="polite"></p>
 </form>
-<script>
-  const selectAll = document.getElementById("select-all");
-  const rows = document.querySelectorAll('input[name="row"]');
-  selectAll.hidden = false;
-  selectAll.addEventListener("change", () => {
-    for (const row of rows) row.checked = selectAll.checked;
-  });
-</script>
+<script src="{% static 'collection/controls.js' %}"></script>
 
 {% if page.has_other_pages %}
 <nav aria-label="Pages" class="pages">
@@ -99,4 +90,6 @@
   <p>No copies yet. <a href="{% url 'collection:import-new' %}">Import them from ManaBox</a>.</p>
   {% endif %}
 {% endif %}
+</div>
+</div>
 {% endblock %}
