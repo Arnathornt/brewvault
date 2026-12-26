@@ -132,3 +132,40 @@ def test_the_move_bar_stays_open_after_an_error(client: Client) -> None:
 
     assert 'class="move-bar">' in listed
     assert 'class="move-bar" data-open>' in failed
+
+
+def checked(body: str, field_id: str) -> list[str]:
+    """The values of the ticked radios of a field."""
+    return [
+        match[1]
+        for tag in re.findall(r"<input[^>]*>", body)
+        if f'id="{field_id}_' in tag and " checked" in tag
+        for match in re.finditer(r'value="([^"]*)"', tag)
+    ]
+
+
+def test_each_dropdown_is_a_panel_of_radios_showing_the_choice(client: Client) -> None:
+    own("1")
+    box = str(Location.objects.get().pk)
+
+    body = client.get(
+        "/copies/", {"set": "tst", "location": box, "color_mode": "including"}
+    ).content.decode()
+
+    assert "<select" not in body
+    for field_id, value, text in [
+        ("id_set", "tst", "Test Set"),
+        ("id_location", box, "Box"),
+        ("id_color_mode", "including", "Including these colours"),
+        ("move_location", "", "Choose a location"),
+    ]:
+        assert f'popovertarget="{field_id}_panel"' in body
+        assert f'<span id="{field_id}_value">{text}</span>' in body
+        assert checked(body, field_id) == [value]
+
+
+def test_a_clean_url_marks_the_first_colour_match(client: Client) -> None:
+    body = client.get("/copies/").content.decode()
+
+    assert checked(body, "id_color_mode") == ["exact"]
+    assert '<span id="id_color_mode_value">Exactly these colours</span>' in body
