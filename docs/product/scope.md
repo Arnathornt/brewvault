@@ -51,16 +51,18 @@ app warns and asks what to do.
 
 ### F1a Frontend
 
-Done: layout and navigation, theme, readable values, mana symbols and a home page
+Done: layout and navigation, readable values, mana symbols and a home page
 ([ADR 0020](../adr/0020-tailwind-standalone.md)).
 
-Pending, to be designed with the owner before building it:
+Designed with the owner on 2026-12-26:
 
-- Dropdowns, checkboxes and row tick boxes still look like plain HTML.
-- Reference for dropdowns: a menu panel of its own, darker than the page, with a heading, rows with an icon,
-  a title and a smaller second line, dividers between groups and a "More..." entry at the end.
-- Open question: a native `<select>` cannot be styled that far in every browser. A custom control needs
-  JavaScript and its own keyboard and screen reader support (ADR 0002).
+- A modern tool: neutral greys, one violet accent, system sans-serif, light and dark.
+- A slim top bar. On the copy list the filters are at the side and the table takes the rest.
+- Identical copies share a row of 7 columns. The quantity box and the move bar appear when a row is ticked.
+- A dropdown is a button that opens a popover of radios, so that it looks the same in Firefox, which does not
+  let CSS style the menu of a native `<select>` by default. It opens, chooses and sends without JavaScript;
+  `collection/static/collection/controls.js` adds focus, closing and a search box for long lists. It is one
+  widget (`collection/widgets.py`): go back to `<select>` once browsers can style it.
 
 **Card images** will be shown in a later phase, not chosen yet. The design slice does not include them: the
 catalog does not store their addresses.
