@@ -24,7 +24,7 @@ audit:  ## needs network, so it is not part of check
 test-unit:  ## no network, no database
 	uv run pytest -q tests/unit
 
-test-integration:  ## against a real PostgreSQL in Docker
+test-integration: css  ## against a real PostgreSQL in Docker
 	docker compose -f compose.test.yml run --rm tests
 
 test-db-down:
