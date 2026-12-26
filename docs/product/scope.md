@@ -62,6 +62,7 @@ Designed with the owner on 2026-12-26:
   colour identity ([ADR 0021](../adr/0021-store-mana-cost-and-colour-identity.md)). There is one price, in the
   currency chosen above the table (EUR unless the URL says `currency=usd`). The quantity box and the move bar
   appear when a row is ticked.
+  The headers order the list, kept in the URL as `sort=price` or `sort=-price`; Details does not.
 - A dropdown is a button that opens a popover of radios, so that it looks the same in Firefox, which does not
   let CSS style the menu of a native `<select>` by default. It opens, chooses and sends without JavaScript,
   although its button then keeps the old text until the page is sent. `collection/static/collection/controls.js`
