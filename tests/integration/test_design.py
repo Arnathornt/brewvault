@@ -64,7 +64,7 @@ def test_every_page_has_the_style_and_marks_its_section(
 ) -> None:
     body = client.get(url).content.decode()
 
-    assert 'href="/static/app.css"' in body
+    assert 'href="/static/app.css' in body
     assert body.count('aria-current="page"') == 1
     assert f'href="{section}" aria-current="page"' in body
 
@@ -84,7 +84,6 @@ def test_the_copy_list_writes_values_in_words(client: Client) -> None:
 
     assert "Near mint" in body
     assert "€1.00" in body
-    assert "$2.00" in body
 
 
 def test_collector_numbers_sort_as_numbers(client: Client) -> None:
@@ -118,7 +117,7 @@ def test_the_copy_list_puts_each_card_in_few_columns(client: Client) -> None:
     head = body[body.index("<thead>") : body.index("</thead>")]
     cells = re.findall(r"<th[ >].*?</th>", head, re.DOTALL)
     headers = [" ".join(strip_tags(cell).split()) for cell in cells]
-    assert headers == ["Move", "Card", "Details", "Location", "Copies", "EUR each", "USD each"]
+    assert headers == ["Move", "Card", "Details", "Location", "Copies", "Price each"]
     card_cell = re.search(r'<th scope="row">(.*?)</th>', body, re.DOTALL)
     assert card_cell
     assert " ".join(strip_tags(card_cell[1]).split()) == "Same Name TST · 7"
@@ -169,3 +168,29 @@ def test_a_clean_url_marks_the_first_colour_match(client: Client) -> None:
 
     assert checked(body, "id_color_mode") == ["exact"]
     assert '<span id="id_color_mode_value">Exactly these colours</span>' in body
+
+
+def test_the_copy_list_shows_one_price_in_the_chosen_currency(client: Client) -> None:
+    own("1")
+
+    euros = client.get("/copies/").content.decode()
+    dollars = client.get("/copies/", {"currency": "usd"}).content.decode()
+
+    assert "€1.00" in euros and "$2.00" not in euros
+    assert "$2.00" in dollars and "€1.00" not in dollars
+    # A new search keeps the currency.
+    assert '<input type="hidden" name="currency" value="usd">' in dollars
+
+
+def test_the_pages_are_named_brewvault_with_capitals(client: Client) -> None:
+    body = client.get("/copies/").content.decode()
+
+    assert "<title>Copies · BrewVault</title>" in body
+    assert "Brew<span" in body
+
+
+def test_stylesheet_and_script_addresses_carry_a_version(client: Client) -> None:
+    body = client.get("/copies/").content.decode()
+
+    assert re.search(r'src="/static/collection/controls\.js\?v=[0-9a-f]+"', body)
+    assert re.search(r'href="/static/app\.css\?v=[0-9a-f]+"', body)
