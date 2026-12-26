@@ -95,6 +95,11 @@ def _to_card(raw: dict[str, Any]) -> CardData:
         colors = raw["colors"]
     else:
         colors = sorted({color for face in raw["card_faces"] for color in face.get("colors", [])})
+    if "mana_cost" in raw:
+        mana_cost = raw["mana_cost"]
+    else:
+        costs = (face.get("mana_cost") for face in raw.get("card_faces", []))
+        mana_cost = " // ".join(cost for cost in costs if cost)
     prices = raw["prices"]
 
     def price(key: str) -> Decimal | None:
@@ -117,4 +122,6 @@ def _to_card(raw: dict[str, Any]) -> CardData:
         price_usd_etched=price("usd_etched"),
         price_eur=price("eur"),
         price_eur_foil=price("eur_foil"),
+        mana_cost=mana_cost,
+        color_identity=raw.get("color_identity", []),
     )

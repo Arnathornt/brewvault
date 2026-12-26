@@ -20,16 +20,15 @@ from collection.filters import (
 )
 from collection.manabox import MAX_BYTES, MAX_NAME_LENGTH
 from collection.services import all_locations, owned_sets
+from collection.templatetags.display import SYMBOL_URL
 from collection.widgets import PopoverChoiceField, PopoverSelect
 
 _COLORLESS = "C"
-# Mana symbols are linked from Scryfall, not copied: they belong to Wizards of the Coast.
-_SYMBOL_URL = "https://svgs.scryfall.io/card-symbols/{}.svg"
 
 
 def _color(letter: str, name: str) -> tuple[str, SafeString]:
     # The name is next to the symbol, so the image has no text of its own.
-    symbol = _SYMBOL_URL.format(letter)
+    symbol = SYMBOL_URL.format(letter)
     return letter, format_html('<img src="{}" alt="" class="mana"> {}', symbol, name)
 
 

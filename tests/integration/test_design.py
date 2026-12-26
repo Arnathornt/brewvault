@@ -197,9 +197,9 @@ def test_stylesheet_and_script_addresses_carry_a_version(client: Client) -> None
     assert re.search(r'href="/static/app\.css\?v=[0-9a-f]+"', body)
 
 
-def mana_cell(client: Client, **changes: object) -> str:
+def mana_cell(client: Client, mana_cost: str, color_identity: list[str]) -> str:
     own("1")
-    load_cards([replace(card(1, "1"), **changes)])
+    load_cards([replace(card(1, "1"), mana_cost=mana_cost, color_identity=color_identity)])
     body = client.get("/copies/").content.decode()
     cell = re.search(r'<td class="mana-cell">(.*?)</td>', body, re.DOTALL)
     assert cell
