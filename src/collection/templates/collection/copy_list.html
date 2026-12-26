@@ -90,7 +90,15 @@
   {% if page.has_next %}<a href="{% url 'collection:copy-list' %}{% querystring page=page.next_page_number %}">Next</a>{% endif %}
 </nav>
 {% endif %}
-{% elif not form.errors %}
+{% elif form.errors %}
+  {# Repeated here: the filter panel scrolls, so the error next to a field can be out of sight. #}
+  <div class="text-danger">
+    <p>Nothing is listed until these filters are fixed:</p>
+    <ul>
+      {% for field in form %}{% for error in field.errors %}<li>{{ field.label }}: {{ error }}</li>{% endfor %}{% endfor %}
+    </ul>
+  </div>
+{% else %}
   {% if filtered %}
   <p>No copies match these filters.</p>
   {% else %}
