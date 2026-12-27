@@ -25,10 +25,18 @@ from django.db.models import (
 from django.db.models.functions import Collate
 from django.utils import timezone
 
-from catalog.services import CardPrices, current_prices, last_load_at, missing_cards
+from catalog.services import (
+    CardPrices,
+    current_prices,
+    find_card,
+    last_load_at,
+    missing_cards,
+)
 from collection.filters import PRICE_COLUMNS, Condition, to_q
 from collection.models import (
+    Addition,
     Copy,
+    Finish,
     Import,
     Location,
     MovedCopy,
@@ -40,6 +48,9 @@ from collection.models import (
 _OVERLAP_WARNING = 0.5
 # A snapshot of prices loaded longer ago than this is refused (ADR 0018).
 _MAX_PRICE_AGE = timedelta(hours=24)
+# Copies added by hand in one action.
+MAX_QUANTITY = 100
+_LAST_ADDITIONS = 10
 
 
 @dataclass(frozen=True)
@@ -60,6 +71,13 @@ class ImportRow:
 class ImportResult:
     copies: int
     new_locations: list[str]
+
+
+@dataclass(frozen=True)
+class AddResult:
+    added: int
+    card_name: str
+    location_name: str
 
 
 @dataclass(frozen=True)
@@ -93,6 +111,14 @@ class SnapshotResult:
 
 class SnapshotError(Exception):
     """The snapshot cannot be taken. The message is shown to the user."""
+
+
+class AddError(Exception):
+    """The copies cannot be added. The message is shown to the user."""
+
+
+class AlreadyAdded(AddError):
+    """This form was already sent (ADR 0023)."""
 
 
 class MoveError(Exception):
@@ -181,6 +207,76 @@ def import_copies(
     return ImportResult(copies=total, new_locations=new_names)
 
 
+def add_copies(
+    card_id: UUID,
+    *,
+    finish: str,
+    language: str,
+    condition: str,
+    quantity: int,
+    key: UUID,
+    location_id: int | None = None,
+    new_location: str = "",
+) -> AddResult:
+    """Add identical copies by hand and record the addition (ADR 0023), all or nothing.
+
+    The location is an existing one or a name, which is created if it is not in use. A `key`
+    that was already used adds nothing.
+    """
+    new_location = new_location.strip()
+    with transaction.atomic():
+        # The unique key makes a second request wait here until the first one ends.
+        addition, created = Addition.objects.get_or_create(key=key)
+        if not created:
+            raise AlreadyAdded("That card was already added. Nothing was added again.")
+
+        card = find_card(card_id)
+        if card is None:
+            raise AddError("That card is not in the catalog.")
+        if finish not in (card.finishes or Finish.values):
+            raise AddError(f"{card.name} does not exist in that finish.")
+        if not 1 <= quantity <= MAX_QUANTITY:
+            raise AddError(f"Add between 1 and {MAX_QUANTITY} copies at a time.")
+        if (location_id is None) == (not new_location):
+            raise AddError("Choose one location: an existing one or a new name.")
+        location = _location(location_id, new_location)
+        if location is None:
+            raise AddError("That location does not exist.")
+
+        Copy.objects.bulk_create(
+            Copy(
+                card_id=card_id,
+                location=location,
+                finish=finish,
+                language=language,
+                condition=condition,
+                addition=addition,
+            )
+            for _ in range(quantity)
+        )
+    return AddResult(added=quantity, card_name=card.name, location_name=location.name)
+
+
+def last_additions() -> QuerySet[Copy, Any]:
+    """The copies of the newest additions, grouped by addition and where they are now."""
+    newest = Addition.objects.order_by("-pk")[:_LAST_ADDITIONS]
+    return (
+        Copy.objects.filter(addition__in=newest)
+        .values(
+            "addition_id",
+            "card_id",
+            "finish",
+            "location_id",
+            name=F("card__name"),
+            set_code=F("card__set_code"),
+            collector_number=F("card__collector_number"),
+            location_name=F("location__name"),
+        )
+        .annotate(quantity=Count("id"))
+        .order_by("-addition_id", "location_name")
+    )
+
+
 def move_copies(
     copy_ids: Iterable[int],
     *,
@@ -208,13 +304,9 @@ def move_copies(
         if len(copies) != len(ids):
             raise MoveError("Some of the copies no longer exist. Nothing was moved.")
 
-        if location_id is None:
-            destination, _ = Location.objects.get_or_create(name=new_location)
-        else:
-            found = Location.objects.filter(pk=location_id).first()
-            if found is None:
-                raise MoveError("That location does not exist.")
-            destination = found
+        destination = _location(location_id, new_location)
+        if destination is None:
+            raise MoveError("That location does not exist.")
 
         moving = [copy for copy in copies if copy.location_id != destination.pk]
         if not moving:
@@ -486,6 +578,14 @@ def _moved_since(movement_id: int | OuterRef) -> Exists:
     return Exists(
         MovedCopy.objects.filter(copy_id=OuterRef("copy_id"), movement_id__gt=movement_id)
     )
+
+
+def _location(location_id: int | None, name: str) -> Location | None:
+    """The location with that ID, or else with that name, which is created if it is not in use."""
+    if location_id is None:
+        location, _ = Location.objects.get_or_create(name=name)
+        return location
+    return Location.objects.filter(pk=location_id).first()
 
 
 def _clean_location_name(name: str) -> str:

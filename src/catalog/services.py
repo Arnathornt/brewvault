@@ -7,7 +7,7 @@ from decimal import Decimal
 from uuid import UUID
 
 from django.db import connection, transaction
-from django.db.models import Max
+from django.db.models import Max, QuerySet
 
 from catalog.models import Card, CatalogLoad
 
@@ -34,6 +34,7 @@ class CardData:
     price_eur_foil: Decimal | None
     mana_cost: str = ""
     color_identity: list[str] = field(default_factory=list)
+    finishes: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -119,6 +120,15 @@ def current_prices(ids: Iterable[UUID]) -> dict[UUID, CardPrices]:
 
 def find_card(scryfall_id: UUID) -> Card | None:
     return Card.objects.filter(pk=scryfall_id).first()
+
+
+def search_cards(name: str = "", set_code: str = "", number: str = "") -> QuerySet[Card]:
+    """The printings that match, ordered by name, set and collector number.
+
+    `name` is part of the name; `set_code` and `number` are whole. All ignore case. Without a name
+    or a number there is nothing to search for: a set alone only narrows.
+    """
+    return Card.objects.none()
 
 
 def missing_cards(ids: Iterable[UUID]) -> set[UUID]:

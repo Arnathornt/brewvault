@@ -22,6 +22,17 @@ class Import(models.Model):
         return f"{self.file_name} ({self.copy_count} copies)"
 
 
+class Addition(models.Model):
+    """One action of adding copies by hand (ADR 0023)."""
+
+    # Sent by the form, so that sending it twice adds once.
+    key = models.UUIDField(unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self) -> str:
+        return f"Addition {self.pk}"
+
+
 class Finish(models.TextChoices):
     NORMAL = "normal"
     FOIL = "foil"
@@ -38,12 +49,18 @@ class Copy(models.Model):
     condition = models.TextField()
     # Empty for copies added by hand.
     origin = models.ForeignKey(Import, on_delete=models.PROTECT, null=True)
+    # Empty for imported copies.
+    addition = models.ForeignKey(Addition, on_delete=models.PROTECT, null=True)
 
     class Meta:
         constraints = [
             models.CheckConstraint(
                 condition=models.Q(finish__in=Finish.values), name="copy_finish_is_known"
-            )
+            ),
+            models.CheckConstraint(
+                condition=models.Q(origin__isnull=True) | models.Q(addition__isnull=True),
+                name="copy_has_one_source",
+            ),
         ]
 
     def __str__(self) -> str:

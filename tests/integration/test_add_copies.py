@@ -314,7 +314,7 @@ def test_a_form_sent_twice_says_so(client: Client) -> None:
     "changes",
     [{"finish": "etched"}, {"quantity": "0"}, {"quantity": "x"}, {"new_location": ""}],
 )
-def test_an_invalid_form_is_shown_again_with_422(client: Client, changes: dict[str, str]) -> None:
+def test_an_invalid_form_is_shown_again_with_422(client: Client, changes: dict[str, Any]) -> None:
     response = client.post(URL, form_data(**changes))
 
     assert response.status_code == 422

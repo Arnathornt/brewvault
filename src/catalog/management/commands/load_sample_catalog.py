@@ -104,6 +104,14 @@ _CARDS = [
 ]
 
 
+# By position in `_CARDS`. The rest come in normal and foil.
+_FINISHES = {
+    7: ["normal", "foil", "etched"],
+    9: ["normal"],
+    12: ["foil"],
+}
+
+
 def _sample_cards() -> list[CardData]:
     cards = []
     for index, card in enumerate(_CARDS, start=1):
@@ -132,6 +140,7 @@ def _sample_cards() -> list[CardData]:
                 price_eur_foil=price * 2,
                 mana_cost=mana_cost,
                 color_identity=sorted(identity),
+                finishes=_FINISHES.get(index, ["normal", "foil"]),
             )
         )
     return cards
