@@ -224,3 +224,13 @@ def test_a_failed_load_is_not_recorded() -> None:
         load_cards([card(1), repeated])
 
     assert last_load_at() is None
+
+
+def test_stores_and_updates_the_finishes() -> None:
+    load_cards([card(1)])
+    assert Card.objects.get().finishes == []
+
+    result = load_cards([dataclasses.replace(card(1), finishes=["foil"])])
+
+    assert result == LoadResult(new=0, changed=1, missing=0)
+    assert Card.objects.get().finishes == ["foil"]
