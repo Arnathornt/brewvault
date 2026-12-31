@@ -446,7 +446,16 @@ def undo_addition(addition_id: int) -> int:
 
 def bring_back_copies(copy_ids: Iterable[int]) -> int:
     """Return removed copies to the collection, all or nothing, and return how many."""
-    raise NotImplementedError
+    ids = set(copy_ids)
+    if not ids:
+        raise RemoveError("No copies are selected.")
+    with transaction.atomic():
+        copies = Copy.objects.filter(pk__in=ids, removal__isnull=False)
+        if len(_lock(copies)) < len(ids):
+            raise RemoveError("Some of the copies are not removed.")
+        copies.update(removal=None)
+
+    return len(ids)
 
 
 def list_removed_copies() -> QuerySet[Copy, Any]:
