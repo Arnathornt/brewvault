@@ -74,3 +74,8 @@ def test_results_are_ordered_by_name_set_and_number_as_numbers() -> None:
 def test_nothing_to_search_for_finds_nothing() -> None:
     assert found() == []
     assert found(set_code="aaa") == []
+
+
+def test_a_number_can_be_typed_with_the_zeros_printed_on_the_card() -> None:
+    assert found(set_code="aaa", number="0002") == [2]
+    assert found(set_code="bbb", number="007a") == [3]

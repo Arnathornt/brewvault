@@ -337,3 +337,16 @@ def test_the_card_page_links_to_the_form(client: Client) -> None:
     response = client.get(f"/cards/{GRIFFIN}/")
 
     assert f'href="{URL}?card={GRIFFIN}"' in response.content.decode()
+
+
+def test_back_asks_for_the_form_again_so_that_it_has_a_new_key(client: Client) -> None:
+    response = client.get(URL, {"card": GRIFFIN})
+
+    assert "no-store" in response["Cache-Control"]
+
+
+def test_an_invalid_search_field_searches_nothing(client: Client) -> None:
+    body = page(client, set="far too long to be a set code", number="1")
+
+    assert offered_finishes(body) == []
+    assert "errorlist" in body
