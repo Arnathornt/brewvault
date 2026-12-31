@@ -7,7 +7,7 @@ from decimal import Decimal
 from uuid import UUID
 
 from django.db import connection, transaction
-from django.db.models import Max, QuerySet
+from django.db.models import Max, Q, QuerySet
 from django.db.models.functions import Collate
 
 from catalog.models import Card, CatalogLoad
@@ -137,7 +137,10 @@ def search_cards(name: str = "", set_code: str = "", number: str = "") -> QueryS
     if set_code:
         matches = matches.filter(set_code__iexact=set_code)
     if number:
-        matches = matches.filter(collector_number__iexact=number)
+        # Cards print "0123" for what Scryfall stores as "123".
+        matches = matches.filter(
+            Q(collector_number__iexact=number) | Q(collector_number__iexact=number.lstrip("0"))
+        )
     return matches.order_by("name", "set_code", Collate("collector_number", "card_numbers"), "pk")
 
 

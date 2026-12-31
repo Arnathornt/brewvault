@@ -8,6 +8,7 @@ from django.core.paginator import Paginator
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from catalog.services import find_card, search_cards
@@ -61,15 +62,18 @@ def copy_list(request: HttpRequest) -> HttpResponse:
     return _render_copy_list(request, MoveForm())
 
 
+# Not stored by the browser: Back must ask for a form with a new key (ADR 0023).
+@never_cache
 @require_http_methods(["GET", "POST"])
 def copy_add(request: HttpRequest) -> HttpResponse:
     """Find a printing and add copies of it. The search is in the URL, also while adding."""
     search = CardSearchForm(request.GET)
-    search.is_valid()
+    valid = search.is_valid()
     name, set_code, number = (
         search.cleaned_data.get(field, "") for field in ("name", "set", "number")
     )
-    searched = bool(name or number)
+    # With a field left out, the search would be wider than what was typed.
+    searched = valid and bool(name or number)
     posted = request.method == "POST"
     card_id = _uuid((request.POST if posted else request.GET).get("card", ""))
     card = find_card(card_id) if card_id else None

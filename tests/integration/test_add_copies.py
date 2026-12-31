@@ -340,7 +340,7 @@ def test_the_card_page_links_to_the_form(client: Client) -> None:
 
 
 def test_back_asks_for_the_form_again_so_that_it_has_a_new_key(client: Client) -> None:
-    response = client.get(URL, {"card": GRIFFIN})
+    response = client.get(URL, {"card": str(GRIFFIN)})
 
     assert "no-store" in response["Cache-Control"]
 
