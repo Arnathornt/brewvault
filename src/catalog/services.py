@@ -7,7 +7,8 @@ from decimal import Decimal
 from uuid import UUID
 
 from django.db import connection, transaction
-from django.db.models import Max
+from django.db.models import Max, Q, QuerySet
+from django.db.models.functions import Collate
 
 from catalog.models import Card, CatalogLoad
 
@@ -34,6 +35,7 @@ class CardData:
     price_eur_foil: Decimal | None
     mana_cost: str = ""
     color_identity: list[str] = field(default_factory=list)
+    finishes: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -119,6 +121,27 @@ def current_prices(ids: Iterable[UUID]) -> dict[UUID, CardPrices]:
 
 def find_card(scryfall_id: UUID) -> Card | None:
     return Card.objects.filter(pk=scryfall_id).first()
+
+
+def search_cards(name: str = "", set_code: str = "", number: str = "") -> QuerySet[Card]:
+    """The printings that match, ordered by name, set and collector number.
+
+    `name` is part of the name; `set_code` and `number` are whole. All ignore case. Without a name
+    or a number there is nothing to search for: a set alone only narrows.
+    """
+    if not name and not number:
+        return Card.objects.none()
+    matches = Card.objects.all()
+    if name:
+        matches = matches.filter(name__icontains=name)
+    if set_code:
+        matches = matches.filter(set_code__iexact=set_code)
+    if number:
+        # Cards print "0123" for what Scryfall stores as "123".
+        matches = matches.filter(
+            Q(collector_number__iexact=number) | Q(collector_number__iexact=number.lstrip("0"))
+        )
+    return matches.order_by("name", "set_code", Collate("collector_number", "card_numbers"), "pk")
 
 
 def missing_cards(ids: Iterable[UUID]) -> set[UUID]:

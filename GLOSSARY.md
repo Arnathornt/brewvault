@@ -12,6 +12,7 @@ Use these words in code, tests, issues and UI.
 | **Condition** | Physical state of a copy. |
 | **Language** | Printed language of a copy. It does not affect the price shown. |
 | **Origin** | How a copy entered the collection: an import or added by hand. |
+| **Addition** | One action of adding copies of one card by hand. |
 | **Location** | A user-defined place where copies are kept (a box, a binder, a built deck). |
 | **Movement** | A recorded change of location for one or more copies. It can be undone. |
 | **Import** | Adding the copies listed in a CSV export from another app (ManaBox today). It never removes or edits copies. |

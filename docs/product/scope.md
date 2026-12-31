@@ -100,6 +100,17 @@ its finish, both ends included, and leaves out copies with no price. The command
 colour identity is inside the ticked colours, colourless ones included. It does not check whether a card is
 legal in Commander.
 
+**Add copies by hand** (designed with the owner on 2026-12-27), for a few single cards up to a whole booster
+box:
+
+- A printing is found by name, or by set code and collector number, or from its card page. The results are one
+  list of printings, with pages.
+- Only the finishes of the printing are offered ([ADR 0022](../adr/0022-store-card-finishes.md)).
+- Each "Add" saves at once. Location, set, language and condition stay for the next card.
+- The page shows the last 10 additions ([ADR 0023](../adr/0023-addition-per-manual-add.md)).
+- This slice cannot remove a copy or undo an addition. The edit slice must decide both. An addition knows its
+  exact copies, but a copy that has moved is referenced by its movement lines, so that case needs a rule.
+
 ## Other import formats (not scheduled)
 
 In a later phase the user selects the format when importing. Before that, we research the export formats of

@@ -17,6 +17,8 @@ from catalog.services import CardData
 
 _BULK_URL = "https://api.scryfall.com/bulk-data/default-cards"
 _TIMEOUT_SECONDS = 60
+# Their names for the finishes, and ours. Others are left out.
+_FINISHES = {"nonfoil": "normal", "foil": "foil", "etched": "etched"}
 
 
 class ScryfallError(Exception):
@@ -125,4 +127,5 @@ def _to_card(raw: dict[str, Any]) -> CardData:
         price_eur_foil=price("eur_foil"),
         mana_cost=mana_cost,
         color_identity=raw.get("color_identity", []),
+        finishes=[_FINISHES[name] for name in raw.get("finishes", []) if name in _FINISHES],
     )

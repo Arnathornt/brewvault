@@ -266,3 +266,25 @@ def test_a_reversible_card_has_one_cost(tmp_path: Path) -> None:
     [card] = read_cards(write_bulk(tmp_path / "bulk.gz", reversible))
 
     assert card.mana_cost == "{2}{U}"
+
+
+def test_reads_the_finishes_with_the_names_the_collection_uses(tmp_path: Path) -> None:
+    raw = raw_card(finishes=["nonfoil", "foil", "etched"])
+
+    [card] = read_cards(write_bulk(tmp_path / "bulk.gz", raw))
+
+    assert card.finishes == ["normal", "foil", "etched"]
+
+
+def test_ignores_a_finish_it_does_not_know(tmp_path: Path) -> None:
+    raw = raw_card(finishes=["foil", "glossy"])
+
+    [card] = read_cards(write_bulk(tmp_path / "bulk.gz", raw))
+
+    assert card.finishes == ["foil"]
+
+
+def test_a_card_without_finishes_has_none(tmp_path: Path) -> None:
+    [card] = read_cards(write_bulk(tmp_path / "bulk.gz", raw_card()))
+
+    assert card.finishes == []

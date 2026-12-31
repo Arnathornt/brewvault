@@ -68,6 +68,10 @@ its history.
 To import your collection, export it as CSV from ManaBox and upload it at `/imports/new/`. Importing only adds
 copies, so later exports should contain only the new cards.
 
+To add cards by hand, open `/copies/add/`. Find a printing by part of its name, or by set code and collector
+number, and choose the finish and the location. Location, set, language and condition stay for the next card.
+A copy added by mistake cannot be removed yet.
+
 To move cards, filter the list at `/copies/`, tick the rows, choose how many of each and the destination.
 Locations are created and renamed at `/locations/`. An import finds them by name, so a file that still uses an
 old name creates that location again.

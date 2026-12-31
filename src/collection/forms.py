@@ -21,8 +21,9 @@ from collection.filters import (
     TypeHasWords,
 )
 from collection.manabox import MAX_BYTES, MAX_NAME_LENGTH
-from collection.services import all_locations, owned_sets
-from collection.templatetags.display import SYMBOL_URL
+from collection.models import Finish
+from collection.services import MAX_QUANTITY, all_locations, owned_sets
+from collection.templatetags.display import SYMBOL_URL, label
 from collection.widgets import PopoverChoiceField, PopoverSelect
 
 _COLORLESS = "C"
@@ -82,6 +83,62 @@ def _notes(form: forms.Form, field: str, notes: dict[str, str]) -> None:
     widget = form.fields[field].widget
     assert isinstance(widget, PopoverSelect)
     widget.notes = notes
+
+
+# ManaBox's codes, which the overlap warning of an import compares exactly. Only the ones seen
+# in an export are offered. The first one is the default.
+LANGUAGES = [("en", "English"), ("es", "Spanish"), ("ja", "Japanese")]
+CONDITIONS = [
+    (code, label(code)) for code in ("near_mint", "excellent", "good", "light_played", "played")
+]
+
+
+class CardSearchForm(forms.Form):
+    """How a printing is found. It appears in the URL of the add page."""
+
+    name = forms.CharField(required=False, max_length=200)
+    set = forms.CharField(label="Set code", required=False, max_length=10)
+    number = forms.CharField(label="Collector number", required=False, max_length=20)
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        kwargs.setdefault("auto_id", "search_%s")
+        super().__init__(*args, **kwargs)
+
+
+class AddForm(forms.Form):
+    """The copies of one printing to add."""
+
+    card = forms.UUIDField(widget=forms.HiddenInput)
+    # New in every form, so that sending one twice adds once (ADR 0023).
+    key = forms.UUIDField(widget=forms.HiddenInput)
+    finish = forms.ChoiceField(widget=forms.RadioSelect(attrs={"autofocus": True}))
+    quantity = forms.IntegerField(min_value=1, max_value=MAX_QUANTITY, initial=1)
+    language = PopoverChoiceField(choices=LANGUAGES)
+    condition = PopoverChoiceField(choices=CONDITIONS)
+    location = PopoverChoiceField(required=False)
+    new_location = forms.CharField(
+        label="Or a new location", required=False, max_length=MAX_NAME_LENGTH
+    )
+
+    def __init__(self, *args: Any, finishes: list[str], **kwargs: Any) -> None:
+        kwargs.setdefault("auto_id", "add_%s")
+        super().__init__(*args, **kwargs)
+        # An empty list means that the finishes of the card are not known yet (ADR 0022).
+        choices = [(finish, label(finish)) for finish in finishes or Finish.values]
+        finish_field = self.fields["finish"]
+        assert isinstance(finish_field, forms.ChoiceField)
+        finish_field.choices = choices
+        finish_field.initial = choices[0][0]
+        _set_choices(self, "location", "Choose a location", all_locations())
+
+    def clean(self) -> dict[str, Any]:
+        data = super().clean() or {}
+        # A typed name wins: the list still holds the location of the last card.
+        if data.get("new_location"):
+            data["location"] = ""
+        elif not data.get("location"):
+            self.add_error("location", "Choose a location or type a new one.")
+        return data
 
 
 class LocationForm(forms.Form):

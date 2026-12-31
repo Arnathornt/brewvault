@@ -41,6 +41,7 @@
 </div>
 
 <h2>Your copies</h2>
+<p><a href="{% url 'collection:copy-add' %}?card={{ card.pk }}">Add copies</a></p>
 {% if copies %}
 <div class="table-box">
 <table>
