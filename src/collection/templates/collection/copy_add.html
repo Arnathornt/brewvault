@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% load display static %}
+
+{% block title %}Add copies · BrewVault{% endblock %}
+
+{% block content %}
+<h1>Add copies</h1>
+
+<form method="get" action="{% url 'collection:copy-add' %}" aria-label="Find a card" class="card flex max-w-4xl flex-wrap items-end gap-4">
+  {% for key, value in kept %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+  <div class="grow">{{ search.name.as_field_group }}</div>
+  <div class="w-28">{{ search.set.as_field_group }}</div>
+  <div class="w-40">{{ search.number.as_field_group }}</div>
+  <button type="submit">Find</button>
+</form>
+
+{% if unknown_card %}
+<p role="alert" class="text-danger">That card is not in the catalog. Nothing was added.</p>
+{% endif %}
+
+{% if form %}
+<section class="card max-w-4xl" aria-labelledby="add-heading">
+  <h2 id="add-heading"><a href="{% url 'collection:card-detail' card.pk %}">{{ card.name }}</a></h2>
+  <p>{{ card.set_name }} ({{ card.set_code|upper }}), number {{ card.collector_number }}. {{ card.rarity|label }}. {{ card.price_eur|eur }}, foil {{ card.price_eur_foil|eur }}{% if card.missing_since %} (old price){% endif %}.</p>
+  <form method="post" action="{% url 'collection:copy-add' %}{% querystring %}" novalidate class="flex flex-wrap items-start gap-4">
+    {% csrf_token %}
+    {{ form.card }}{{ form.key }}
+    {% if form.non_field_errors %}<div class="w-full">{{ form.non_field_errors }}</div>{% endif %}
+    <div>{{ form.finish.as_field_group }}</div>
+    <div class="w-24">{{ form.quantity.as_field_group }}</div>
+    <div>{{ form.language.as_field_group }}</div>
+    <div>{{ form.condition.as_field_group }}</div>
+    <div>{{ form.location.as_field_group }}</div>
+    <div>{{ form.new_location.as_field_group }}</div>
+    <button type="submit" class="self-end">Add</button>
+  </form>
+</section>
+{% endif %}
+
+{% if page %}
+<p>{{ page.paginator.count }} printings found.</p>
+<div class="table-box">
+<table>
+  <caption>Printings found</caption>
+  <thead>
+    <tr>
+      <th scope="col">Card</th>
+      <th scope="col">Set</th>
+      <th scope="col">Number</th>
+      <th scope="col">Rarity</th>
+      <th scope="col">EUR</th>
+      <th scope="col">EUR foil</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for match in page %}
+    <tr>
+      <th scope="row"><a href="{% url 'collection:copy-add' %}{% querystring card=match.pk %}">{{ match.name }}</a></th>
+      <td>{{ match.set_name }} <span class="meta">{{ match.set_code|upper }}</span></td>
+      <td>{{ match.collector_number }}</td>
+      <td>{{ match.rarity|label }}</td>
+      <td>{{ match.price_eur|eur }}{% if match.missing_since %} <span class="meta">(old price)</span>{% endif %}</td>
+      <td>{{ match.price_eur_foil|eur }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% if page.has_other_pages %}
+<nav aria-label="Pages" class="pages">
+  {% if page.has_previous %}<a href="{% url 'collection:copy-add' %}{% querystring page=page.previous_page_number %}">Previous</a>{% endif %}
+  <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+  {% if page.has_next %}<a href="{% url 'collection:copy-add' %}{% querystring page=page.next_page_number %}">Next</a>{% endif %}
+</nav>
+{% endif %}
+{% elif searched and not card %}
+<p>No cards match.</p>
+{% elif not form %}
+<p>Type part of a name, or a set code and a collector number.</p>
+{% endif %}
+
+{% if additions %}
+<h2>Last additions</h2>
+<div class="table-box">
+<table>
+  <caption>Last additions, newest first</caption>
+  <thead>
+    <tr>
+      <th scope="col">Card</th>
+      <th scope="col">Finish</th>
+      <th scope="col">Copies</th>
+      <th scope="col">Location now</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for row in additions %}
+    <tr>
+      <th scope="row"><a href="{% url 'collection:card-detail' row.card_id %}">{{ row.name }}</a> <span class="meta">{{ row.set_code|upper }} · {{ row.collector_number }}</span></th>
+      <td>{{ row.finish|label }}</td>
+      <td>x{{ row.quantity }}</td>
+      <td>{{ row.location_name }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+<script src="{% static 'collection/controls.js' %}"></script>
+{% endblock %}

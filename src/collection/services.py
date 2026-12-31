@@ -77,6 +77,7 @@ class ImportResult:
 class AddResult:
     added: int
     card_name: str
+    location_id: int
     location_name: str
 
 
@@ -228,7 +229,7 @@ def add_copies(
         # The unique key makes a second request wait here until the first one ends.
         addition, created = Addition.objects.get_or_create(key=key)
         if not created:
-            raise AlreadyAdded("That card was already added. Nothing was added again.")
+            raise AlreadyAdded("Those copies were already added. Nothing was added twice.")
 
         card = find_card(card_id)
         if card is None:
@@ -254,7 +255,9 @@ def add_copies(
             )
             for _ in range(quantity)
         )
-    return AddResult(added=quantity, card_name=card.name, location_name=location.name)
+    return AddResult(
+        added=quantity, card_name=card.name, location_id=location.pk, location_name=location.name
+    )
 
 
 def last_additions() -> QuerySet[Copy, Any]:

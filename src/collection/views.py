@@ -1,7 +1,7 @@
 import hashlib
 from typing import Any
 from urllib.parse import urlencode
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from django.contrib import messages
 from django.core.paginator import Paginator
@@ -10,22 +10,34 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
-from catalog.services import find_card
+from catalog.services import find_card, search_cards
 from collection.filters import CardIs
-from collection.forms import FilterForm, ImportForm, LocationForm, MoveForm
+from collection.forms import (
+    AddForm,
+    CardSearchForm,
+    FilterForm,
+    ImportForm,
+    LocationForm,
+    MoveForm,
+)
 from collection.manabox import ManaBoxError, read_export
 from collection.services import (
     SORT_COLUMNS,
+    AddError,
+    AlreadyAdded,
     ConfirmationRequired,
     LocationNameError,
     MoveError,
     UndoError,
     UnknownCards,
+    add_copies,
+    all_locations,
     count_copies,
     create_location,
     find_location,
     find_movement,
     import_copies,
+    last_additions,
     list_copies,
     list_locations,
     list_moved_copies,
@@ -40,11 +52,106 @@ from collection.templatetags import display
 
 _ROWS_PER_PAGE = 100
 _MOVEMENTS_PER_PAGE = 50
+# What stays filled in for the next card, besides the set.
+_KEPT = ("location", "language", "condition")
 
 
 @require_GET
 def copy_list(request: HttpRequest) -> HttpResponse:
     return _render_copy_list(request, MoveForm())
+
+
+@require_http_methods(["GET", "POST"])
+def copy_add(request: HttpRequest) -> HttpResponse:
+    """Find a printing and add copies of it. The search is in the URL, also while adding."""
+    search = CardSearchForm(request.GET)
+    search.is_valid()
+    name, set_code, number = (
+        search.cleaned_data.get(field, "") for field in ("name", "set", "number")
+    )
+    searched = bool(name or number)
+    posted = request.method == "POST"
+    card_id = _uuid((request.POST if posted else request.GET).get("card", ""))
+    card = find_card(card_id) if card_id else None
+    context: dict[str, Any] = {"search": search, "searched": searched}
+    if card is None and not posted and searched:
+        matches = Paginator(search_cards(name, set_code, number), _ROWS_PER_PAGE)
+        page = matches.get_page(request.GET.get("page"))
+        # One match needs no choosing.
+        if matches.count == 1:
+            card = page[0]
+        else:
+            context["page"] = page
+
+    form = None
+    if card is not None:
+        if posted:
+            form = AddForm(request.POST, finishes=card.finishes)
+            if form.is_valid():
+                response = _add(request, card.pk, form, set_code)
+                if response:
+                    return response
+        else:
+            initial = {key: request.GET[key] for key in _KEPT if key in request.GET}
+            form = AddForm(
+                initial=initial | {"card": card.pk, "key": uuid4()}, finishes=card.finishes
+            )
+
+    # For a pile of one set, only the number is typed each time.
+    focus = "number" if set_code else "name"
+    if form is None:
+        search.fields[focus].widget.attrs["autofocus"] = True
+    context |= {
+        "card": card,
+        "form": form,
+        "unknown_card": posted and card is None,
+        "kept": [(key, request.GET[key]) for key in _KEPT if key in request.GET],
+        "additions": last_additions(),
+    }
+    status = 422 if posted else 200
+    return render(request, "collection/copy_add.html", context, status=status)
+
+
+def _add(request: HttpRequest, card_id: UUID, form: AddForm, set_code: str) -> HttpResponse | None:
+    """Add the copies and go on to the next card, or put the problem in the form."""
+    data = form.cleaned_data
+    location_id = int(data["location"]) if data["location"] else None
+    try:
+        result = add_copies(
+            card_id,
+            finish=data["finish"],
+            language=data["language"],
+            condition=data["condition"],
+            quantity=data["quantity"],
+            key=data["key"],
+            location_id=location_id,
+            new_location=data["new_location"],
+        )
+    except AlreadyAdded as error:
+        messages.info(request, str(error))
+        # The browser shows only this answer to a double Enter, so it keeps the location too.
+        name = data["new_location"]
+        location_id = location_id or next(
+            (pk for pk, existing in all_locations() if existing == name), None
+        )
+    except AddError as error:
+        form.add_error(None, str(error))
+        return None
+    else:
+        copies = "copy" if result.added == 1 else "copies"
+        messages.success(
+            request,
+            f"{result.added} {copies} of {result.card_name} added to {result.location_name}.",
+        )
+        location_id = result.location_id
+    kept = {
+        "set": set_code,
+        "location": location_id,
+        "language": data["language"],
+        "condition": data["condition"],
+    }
+    query = urlencode({key: value for key, value in kept.items() if value})
+    return HttpResponseRedirect(f"{reverse('collection:copy-add')}?{query}")
 
 
 @require_GET
@@ -270,6 +377,13 @@ def import_new(request: HttpRequest) -> HttpResponse:
         form = ImportForm()
     context["form"] = form
     return render(request, "collection/import.html", context, status=422 if form.errors else 200)
+
+
+def _uuid(value: str) -> UUID | None:
+    try:
+        return UUID(value)
+    except ValueError:
+        return None
 
 
 def _number(value: str | None) -> int | None:

@@ -118,6 +118,9 @@
   /* The boxes of a multiple choice, in a row that wraps. Django gives the list the field's ID. */
   .filters #id_color, .filters #id_commander, .filters #id_rarity { @apply grid grid-cols-2 gap-x-3 gap-y-1.5 py-1; }
 
+  /* The finishes of the add form, side by side. */
+  #add_finish { @apply flex h-9 flex-wrap items-center gap-x-4; }
+
   button.secondary { @apply border-field-line bg-surface text-ink hover:bg-page; }
   /* A dropdown: the button that shows the choice, and the panel of radios. */
   button.select-button {

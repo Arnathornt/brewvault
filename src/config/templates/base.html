@@ -14,10 +14,12 @@
       <span class="text-base font-semibold">Brew<span class="text-accent">Vault</span></span>
       <nav aria-label="Main" class="flex gap-1">
         {% url 'collection:copy-list' as copies_url %}
+        {% url 'collection:copy-add' as add_url %}
         {% url 'collection:location-list' as locations_url %}
         {% url 'collection:history' as history_url %}
         {% url 'collection:import-new' as import_url %}
         {% include "nav_link.html" with url=copies_url text="Copies" current=current_view|add:" " sections="copy-list card-detail movement-new " %}
+        {% include "nav_link.html" with url=add_url text="Add" current=current_view|add:" " sections="copy-add " %}
         {% include "nav_link.html" with url=locations_url text="Locations" current=current_view|add:" " sections="location-list location-edit " %}
         {% include "nav_link.html" with url=history_url text="History" current=current_view|add:" " sections="history movement-detail movement-undo " %}
         {% include "nav_link.html" with url=import_url text="Import" current=current_view|add:" " sections="import-new " %}
