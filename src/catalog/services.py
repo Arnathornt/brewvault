@@ -8,6 +8,7 @@ from uuid import UUID
 
 from django.db import connection, transaction
 from django.db.models import Max, QuerySet
+from django.db.models.functions import Collate
 
 from catalog.models import Card, CatalogLoad
 
@@ -128,7 +129,16 @@ def search_cards(name: str = "", set_code: str = "", number: str = "") -> QueryS
     `name` is part of the name; `set_code` and `number` are whole. All ignore case. Without a name
     or a number there is nothing to search for: a set alone only narrows.
     """
-    return Card.objects.none()
+    if not name and not number:
+        return Card.objects.none()
+    matches = Card.objects.all()
+    if name:
+        matches = matches.filter(name__icontains=name)
+    if set_code:
+        matches = matches.filter(set_code__iexact=set_code)
+    if number:
+        matches = matches.filter(collector_number__iexact=number)
+    return matches.order_by("name", "set_code", Collate("collector_number", "card_numbers"), "pk")
 
 
 def missing_cards(ids: Iterable[UUID]) -> set[UUID]:
