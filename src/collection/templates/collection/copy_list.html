@@ -77,11 +77,13 @@
 </div>
 {# After the table, so that Tab reaches it after the rows. #}
 <fieldset class="move-bar"{% if move_form.errors %} data-open{% endif %}>
-  <legend class="sr-only">Move the ticked rows</legend>
+  <legend class="sr-only">Move, edit or remove the ticked rows</legend>
   <p id="selected-count" class="mb-2 self-center font-medium" aria-hidden="true"></p>
   <div>{{ move_form.location.as_field_group }}</div>
   <div>{{ move_form.new_location.as_field_group }}</div>
   <button type="submit">Move</button>
+  {# After Move, so that Enter in a field still moves. #}
+  <button type="submit" class="secondary" formaction="{% url 'collection:copy-selected' %}{% querystring %}">Edit or remove…</button>
 </fieldset>
 <p id="selected-status" class="sr-only" aria-live="polite"></p>
 </form>

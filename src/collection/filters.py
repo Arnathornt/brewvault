@@ -43,6 +43,11 @@ class CardIs:
 
 
 @dataclass(frozen=True)
+class CopyIn:
+    copy_ids: tuple[int, ...]
+
+
+@dataclass(frozen=True)
 class NameContains:
     text: str
 
@@ -94,6 +99,7 @@ class LocationIs:
 
 Condition = (
     CardIs
+    | CopyIn
     | NameContains
     | ColorsMatch
     | CommanderColors
@@ -111,6 +117,8 @@ def to_q(condition: Condition) -> Q:
     match condition:
         case CardIs(card_id):
             return Q(card_id=card_id)
+        case CopyIn(copy_ids):
+            return Q(pk__in=copy_ids)
         case NameContains(text):
             return Q(card__name__icontains=text)
         case RarityIn(rarities):

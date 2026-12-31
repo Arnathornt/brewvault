@@ -39,8 +39,33 @@ class Finish(models.TextChoices):
     ETCHED = "etched"
 
 
+class RemovalReason(models.TextChoices):
+    SOLD = "sold"
+    TRADED = "traded"
+    LOST = "lost"
+    MISTAKE = "mistake"
+
+
+class Removal(models.Model):
+    """One action of taking copies out of the collection (ADR 0024)."""
+
+    reason = models.TextField(choices=RemovalReason.choices)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(reason__in=RemovalReason.values),
+                name="removal_reason_is_known",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"Removal {self.pk} ({self.reason})"
+
+
 class Copy(models.Model):
-    """One physical card that is owned (ADR 0004)."""
+    """One physical card (ADR 0004). It is owned unless it has a removal."""
 
     card = models.ForeignKey("catalog.Card", on_delete=models.PROTECT)
     location = models.ForeignKey(Location, on_delete=models.PROTECT)
@@ -51,6 +76,8 @@ class Copy(models.Model):
     origin = models.ForeignKey(Import, on_delete=models.PROTECT, null=True)
     # Empty for imported copies.
     addition = models.ForeignKey(Addition, on_delete=models.PROTECT, null=True)
+    # Empty while the copy is owned. The location is then the last one it had.
+    removal = models.ForeignKey(Removal, on_delete=models.PROTECT, null=True)
 
     class Meta:
         constraints = [

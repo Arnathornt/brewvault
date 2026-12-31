@@ -7,7 +7,7 @@ import pytest
 from django.test import Client
 
 from catalog.services import CardData, load_cards
-from collection.models import Addition, Copy, Location, Removal
+from collection.models import Addition, Copy, Location, Movement, Removal
 from collection.services import (
     EditError,
     ImportRow,
@@ -100,7 +100,9 @@ def test_a_copy_that_moved_can_be_removed_and_its_movement_still_shows_it(client
     remove_copies(copies, "mistake")
 
     assert owned() == []
-    assert "Made-up Griffin" in client.get("/movements/1/").content.decode()
+    assert (
+        "Made-up Griffin" in client.get(f"/movements/{Movement.objects.get().pk}/").content.decode()
+    )
 
 
 def test_a_copy_is_removed_once() -> None:
@@ -205,7 +207,7 @@ def test_undoing_the_last_movement_updates_a_removed_copy() -> None:
     move_copies(copies, new_location="Deck")
     remove_copies(copies, "sold")
 
-    undo_movement(1)
+    undo_movement(Movement.objects.get().pk)
     bring_back_copies(copies)
 
     assert where(copies[0]) == "Box"

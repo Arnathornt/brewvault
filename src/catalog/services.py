@@ -144,6 +144,13 @@ def search_cards(name: str = "", set_code: str = "", number: str = "") -> QueryS
     return matches.order_by("name", "set_code", Collate("collector_number", "card_numbers"), "pk")
 
 
+def printings(name: str) -> QuerySet[Card]:
+    """Every printing of the card with exactly this name, ordered like a search."""
+    return Card.objects.filter(name=name).order_by(
+        "set_code", Collate("collector_number", "card_numbers"), "pk"
+    )
+
+
 def missing_cards(ids: Iterable[UUID]) -> set[UUID]:
     """The given IDs that are not in the catalog."""
     wanted = set(ids)
