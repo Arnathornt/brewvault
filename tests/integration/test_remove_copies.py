@@ -330,3 +330,16 @@ def test_the_add_page_undoes_an_addition(client: Client) -> None:
 @pytest.mark.parametrize("url", ["/copies/remove/", "/additions/1/undo/"])
 def test_removing_only_accepts_posts(client: Client, url: str) -> None:
     assert client.get(url).status_code == 405
+
+
+def test_bringing_back_stays_on_the_same_page(client: Client) -> None:
+    copies = add()
+    remove_copies(copies, "sold")
+
+    listed = client.get("/removals/?page=2").content.decode()
+    response = client.post(
+        "/removals/?page=2", {"row": str(copies[0]), f"quantity-{copies[0]}": "1"}
+    )
+
+    assert 'action="/removals/?page=2"' in listed
+    assert response.headers["Location"] == "/removals/?page=2"

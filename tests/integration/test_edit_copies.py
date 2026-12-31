@@ -8,7 +8,7 @@ from django.test import Client
 
 from catalog.services import CardData, load_cards, printings
 from collection.models import Copy, Location
-from collection.services import EditError, edit_copies
+from collection.services import EditError, edit_copies, remove_copies
 
 pytestmark = pytest.mark.django_db
 
@@ -252,3 +252,14 @@ def test_an_invalid_edit_keeps_the_page(client: Client, fields: dict[str, str], 
 @pytest.mark.parametrize("url", ["/copies/selected/", "/copies/edit/"])
 def test_editing_only_accepts_posts(client: Client, url: str) -> None:
     assert client.get(url).status_code == 405
+
+
+def test_an_old_selection_stays_on_the_list(client: Client) -> None:
+    copies = add(quantity=2)
+    remove_copies(copies[1:], "sold")
+    data = {"row": f"{copies[0]},{copies[1]}", f"quantity-{copies[0]}": "2"}
+
+    response = client.post("/copies/selected/", data)
+
+    assert response.status_code == 422
+    assert "no longer in the collection" in response.content.decode()
