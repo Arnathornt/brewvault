@@ -21,7 +21,7 @@ from collection.filters import (
     TypeHasWords,
 )
 from collection.manabox import MAX_BYTES, MAX_NAME_LENGTH
-from collection.models import Finish
+from collection.models import Finish, RemovalReason
 from collection.services import MAX_QUANTITY, all_locations, owned_sets
 from collection.templatetags.display import SYMBOL_URL, label
 from collection.widgets import PopoverChoiceField, PopoverSelect
@@ -145,23 +145,12 @@ class LocationForm(forms.Form):
     name = forms.CharField(max_length=MAX_NAME_LENGTH)
 
 
-class MoveForm(forms.Form):
-    """Where the ticked rows of the copy list go.
+class RowsForm(forms.Form):
+    """The ticked rows of a list of copies.
 
     The rows are not fields: each sends `row` with the IDs of its copies, such as "4,5,6",
-    `quantity-4` with how many of them to move and `from-4` with the location it was listed in.
+    `quantity-4` with how many of them are chosen and `from-4` with the location it was listed in.
     """
-
-    location = PopoverChoiceField(label="Move to", required=False)
-    new_location = forms.CharField(
-        label="Or to a new location", required=False, max_length=MAX_NAME_LENGTH
-    )
-
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
-        # The filter form of the same page also has a `location` field.
-        kwargs.setdefault("auto_id", "move_%s")
-        super().__init__(*args, **kwargs)
-        _set_choices(self, "location", "Choose a location", all_locations())
 
     def clean(self) -> dict[str, Any]:
         data = super().clean() or {}
@@ -184,6 +173,66 @@ class MoveForm(forms.Form):
         data["copy_ids"] = copy_ids
         data["origins"] = origins
         return data
+
+
+class MoveForm(RowsForm):
+    """Where the ticked rows of the copy list go."""
+
+    location = PopoverChoiceField(label="Move to", required=False)
+    new_location = forms.CharField(
+        label="Or to a new location", required=False, max_length=MAX_NAME_LENGTH
+    )
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        # The filter form of the same page also has a `location` field.
+        kwargs.setdefault("auto_id", "move_%s")
+        super().__init__(*args, **kwargs)
+        _set_choices(self, "location", "Choose a location", all_locations())
+
+
+class CopiesForm(forms.Form):
+    """An action on chosen copies, which travel as one field of IDs such as "4,5,6"."""
+
+    # One field, because Django refuses a request with more than 1000. Without IDs, or with
+    # wrong ones, the list is empty and the service says that no copies are selected.
+    copies = forms.CharField(required=False, widget=forms.HiddenInput)
+
+    def clean_copies(self) -> list[int]:
+        return _copy_ids(self.cleaned_data["copies"])
+
+
+_NO_CHANGE = "Do not change"
+
+
+class EditForm(CopiesForm):
+    """What to correct in the chosen copies."""
+
+    card = PopoverChoiceField(label="Printing", required=False)
+    finish = PopoverChoiceField(required=False, choices=[("", _NO_CHANGE), *Finish.choices])
+    language = PopoverChoiceField(required=False, choices=[("", _NO_CHANGE), *LANGUAGES])
+    condition = PopoverChoiceField(required=False, choices=[("", _NO_CHANGE), *CONDITIONS])
+
+    def __init__(self, *args: Any, printings: list[tuple[str, str]], **kwargs: Any) -> None:
+        kwargs.setdefault("auto_id", "edit_%s")
+        super().__init__(*args, **kwargs)
+        # There is a printing to choose only when the copies have one name.
+        if printings:
+            _set_choices(self, "card", _NO_CHANGE, printings)
+        else:
+            del self.fields["card"]
+
+
+class RemoveForm(CopiesForm):
+    """Why the chosen copies leave the collection."""
+
+    # The service asks for a reason.
+    reason = forms.ChoiceField(
+        required=False, choices=RemovalReason.choices, widget=forms.RadioSelect
+    )
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        kwargs.setdefault("auto_id", "remove_%s")
+        super().__init__(*args, **kwargs)
 
 
 def _positive(value: str) -> int | None:

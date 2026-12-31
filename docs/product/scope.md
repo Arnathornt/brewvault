@@ -108,8 +108,21 @@ box:
 - Only the finishes of the printing are offered ([ADR 0022](../adr/0022-store-card-finishes.md)).
 - Each "Add" saves at once. Location, set, language and condition stay for the next card.
 - The page shows the last 10 additions ([ADR 0023](../adr/0023-addition-per-manual-add.md)).
-- This slice cannot remove a copy or undo an addition. The edit slice must decide both. An addition knows its
-  exact copies, but a copy that has moved is referenced by its movement lines, so that case needs a rule.
+
+**Edit copies** (designed with the owner on 2026-12-31), mostly to correct the scanner:
+
+- Condition, language, finish and printing can change, on several ticked rows at once. An empty field does not
+  change.
+- The printing changes only when all the ticked rows have one card name, to another printing of that name.
+- An edit keeps only the new value: it has no history and no undo.
+- Copies leave the collection as sold, traded, lost or mistake. The date and the reason are stored
+  ([ADR 0024](../adr/0024-removal-of-copies.md)). They are listed, mistakes too, and can be brought back to their
+  last location.
+- Each of the last 10 additions can be undone: its copies leave as a mistake, even if moved or edited since. A
+  copy that already left keeps its reason.
+- Undoing a movement also updates the last location of copies that left.
+- Known limit: the overlap warning of an import counts only owned copies, so a new full export that still has a
+  sold card adds it again.
 
 ## Other import formats (not scheduled)
 

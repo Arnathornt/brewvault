@@ -15,6 +15,7 @@ Use these words in code, tests, issues and UI.
 | **Addition** | One action of adding copies of one card by hand. |
 | **Location** | A user-defined place where copies are kept (a box, a binder, a built deck). |
 | **Movement** | A recorded change of location for one or more copies. It can be undone. |
+| **Removal** | One action of taking copies out of the collection: sold, traded, lost or added by mistake. It can be reversed. |
 | **Import** | Adding the copies listed in a CSV export from another app (ManaBox today). It never removes or edits copies. |
 | **Current price** | Latest price of a card. |
 | **Price snapshot** | Price of an owned card on a given day. |

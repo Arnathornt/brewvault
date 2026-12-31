@@ -42,6 +42,8 @@ from collection.models import (
     MovedCopy,
     Movement,
     PriceSnapshot,
+    Removal,
+    RemovalReason,
 )
 
 # The import asks for confirmation when this share of the file is already owned (ADR 0011).
@@ -124,6 +126,14 @@ class AlreadyAdded(AddError):
 
 class MoveError(Exception):
     """The move cannot be made. The message is shown to the user."""
+
+
+class EditError(Exception):
+    """The copies cannot be edited. The message is shown to the user."""
+
+
+class RemoveError(Exception):
+    """The copies cannot be removed or brought back. The message is shown to the user."""
 
 
 class UndoError(Exception):
@@ -262,9 +272,12 @@ def add_copies(
 
 def last_additions() -> QuerySet[Copy, Any]:
     """The copies of the newest additions, grouped by addition and where they are now."""
-    newest = Addition.objects.order_by("-pk")[:_LAST_ADDITIONS]
+    newest = Addition.objects.filter(Exists(_owned().filter(addition=OuterRef("pk")))).order_by(
+        "-pk"
+    )[:_LAST_ADDITIONS]
     return (
-        Copy.objects.filter(addition__in=newest)
+        _owned()
+        .filter(addition__in=newest)
         .values(
             "addition_id",
             "card_id",
@@ -301,11 +314,12 @@ def move_copies(
         raise MoveError("Choose one destination: an existing location or a new name.")
 
     with transaction.atomic():
-        # Locked until the end, so the origins recorded are the ones replaced. Locking in ID
-        # order keeps two moves of the same copies from waiting for each other for ever.
-        copies = list(Copy.objects.select_for_update().filter(pk__in=ids).order_by("pk"))
+        # Locked until the end, so the origins recorded are the ones replaced.
+        copies = _lock(_owned().filter(pk__in=ids))
         if len(copies) != len(ids):
-            raise MoveError("Some of the copies no longer exist. Nothing was moved.")
+            raise MoveError(
+                "Some of the copies no longer exist in the collection. Nothing was moved."
+            )
 
         destination = _location(location_id, new_location)
         if destination is None:
@@ -347,7 +361,8 @@ def undo_movement(movement_id: int) -> int:
         # The same lock, in the same order, as a move. The checks come after it: before it,
         # another move or undo of these copies could still be on its way.
         ids = [line.copy_id for line in lines]
-        list(Copy.objects.select_for_update().filter(pk__in=ids).order_by("pk"))
+        # Removed copies too: their last location goes back with the rest.
+        _lock(Copy.objects.filter(pk__in=ids))
 
         if Movement.objects.filter(undoes_id=movement_id).exists():
             raise UndoError("That movement is already undone. Nothing was moved.")
@@ -371,6 +386,112 @@ def undo_movement(movement_id: int) -> int:
         for location_id, copy_ids in origins.items():
             Copy.objects.filter(pk__in=copy_ids).update(location_id=location_id)
     return len(lines)
+
+
+def edit_copies(
+    copy_ids: Iterable[int],
+    *,
+    card_id: UUID | None = None,
+    finish: str = "",
+    language: str = "",
+    condition: str = "",
+) -> int:
+    """Correct copies, all or nothing, and return how many. An empty value stays as it is.
+
+    There is no history: the old value was a mistake.
+    """
+    ids = set(copy_ids)
+    values = {"finish": finish, "language": language, "condition": condition}
+    changes: dict[str, Any] = {field: value for field, value in values.items() if value}
+    if card_id is not None:
+        changes["card_id"] = card_id
+    if not ids:
+        raise EditError("No copies are selected.")
+    if not changes:
+        raise EditError("Choose something to change.")
+
+    with transaction.atomic():
+        copies = _lock(_owned().filter(pk__in=ids))
+        if len(copies) != len(ids):
+            raise EditError("Some of the copies are no longer in the collection.")
+        if card_id is not None or finish:
+            _check_printing(copies, card_id, finish)
+        Copy.objects.filter(pk__in=ids).update(**changes)
+    return len(ids)
+
+
+def remove_copies(copy_ids: Iterable[int], reason: str) -> int:
+    """Take copies out of the collection (ADR 0024), all or nothing, and return how many."""
+    ids = set(copy_ids)
+    if not ids:
+        raise RemoveError("No copies are selected.")
+    if reason not in RemovalReason.values:
+        raise RemoveError("Choose why the copies leave the collection.")
+
+    with transaction.atomic():
+        if len(_lock(_owned().filter(pk__in=ids))) != len(ids):
+            raise RemoveError("Some of the copies are no longer in the collection.")
+        removal = Removal.objects.create(reason=reason)
+        Copy.objects.filter(pk__in=ids).update(removal=removal)
+    return len(ids)
+
+
+def undo_addition(addition_id: int) -> int:
+    """Remove as a mistake the copies of an addition that are still owned, and return how many."""
+    with transaction.atomic():
+        copies = _lock(_owned().filter(addition_id=addition_id))
+        if copies:
+            removal = Removal.objects.create(reason=RemovalReason.MISTAKE)
+            Copy.objects.filter(pk__in=[copy.pk for copy in copies]).update(removal=removal)
+    return len(copies)
+
+
+def bring_back_copies(copy_ids: Iterable[int]) -> int:
+    """Return removed copies to the collection, all or nothing, and return how many."""
+    ids = set(copy_ids)
+    if not ids:
+        raise RemoveError("No copies are selected.")
+    with transaction.atomic():
+        copies = Copy.objects.filter(pk__in=ids, removal__isnull=False)
+        if len(_lock(copies)) < len(ids):
+            raise RemoveError("Some of the copies are not removed.")
+        copies.update(removal=None)
+
+    return len(ids)
+
+
+def list_removed_copies() -> QuerySet[Copy, Any]:
+    """The removed copies, newest removal first, with identical ones as one row."""
+    return (
+        Copy.objects.filter(removal__isnull=False)
+        .values(
+            "removal_id",
+            "card_id",
+            "finish",
+            "language",
+            "condition",
+            "location_id",
+            reason=F("removal__reason"),
+            removed_at=F("removal__created_at"),
+            name=F("card__name"),
+            set_code=F("card__set_code"),
+            collector_number=F("card__collector_number"),
+            location_name=F("location__name"),
+        )
+        .annotate(quantity=Count("id"), copy_ids=ArrayAgg("id", order_by="id"))
+        .order_by(
+            "-removal_id",
+            "name",
+            "set_code",
+            Collate("collector_number", "natural_numbers"),
+            "card_id",
+            "finish",
+            "language",
+            "condition",
+            "location_name",
+            "location_id",
+        )
+    )
 
 
 def list_movements() -> QuerySet[Movement, Any]:
@@ -440,7 +561,9 @@ def list_moved_copies(movement_id: int) -> QuerySet[MovedCopy, Any]:
 
 
 def list_locations() -> list[LocationSummary]:
-    locations = Location.objects.annotate(copies=Count("copy")).order_by("name")
+    locations = Location.objects.annotate(
+        copies=Count("copy", filter=Q(copy__removal__isnull=True))
+    ).order_by("name")
     return [LocationSummary(*values) for values in locations.values_list("id", "name", "copies")]
 
 
@@ -474,7 +597,7 @@ def take_price_snapshot() -> SnapshotResult:
             f"The prices were loaded more than 24 hours ago, on {loaded_at:%Y-%m-%d %H:%M} UTC."
         )
 
-    owned = set(Copy.objects.values_list("card_id", flat=True).distinct())
+    owned = set(_owned().values_list("card_id", flat=True).distinct())
     prices = current_prices(owned)
     PriceSnapshot.objects.bulk_create(
         [
@@ -564,12 +687,44 @@ def count_copies(conditions: list[Condition]) -> int:
 def owned_sets() -> list[tuple[str, str]]:
     """Code and name of every set with at least one owned copy, ordered by name."""
     # One name per code: a card that is missing from the catalog can keep an old name (ADR 0016).
-    sets = Copy.objects.values_list("card__set_code").annotate(name=Max("card__set_name"))
+    sets = _owned().values_list("card__set_code").annotate(name=Max("card__set_name"))
     return list(sets.order_by("name", "card__set_code"))
 
 
 def all_locations() -> list[tuple[int, str]]:
     return list(Location.objects.values_list("id", "name").order_by("name"))
+
+
+def _owned() -> QuerySet[Copy]:
+    """The copies in the collection: every query of what is owned starts here (ADR 0024)."""
+    return Copy.objects.filter(removal__isnull=True)
+
+
+def _lock(copies: QuerySet[Copy]) -> list[Copy]:
+    """Lock copies until the transaction ends.
+
+    Always in ID order, so that two actions on the same copies cannot wait for each other for ever.
+    """
+    return list(copies.select_for_update().order_by("pk"))
+
+
+def _check_printing(copies: list[Copy], card_id: UUID | None, finish: str) -> None:
+    """Refuse a printing of another name, or a finish that a printing does not have."""
+    ids = {copy.card_id for copy in copies}
+    if card_id is not None:
+        ids.add(card_id)
+    cards = {pk: find_card(pk) for pk in ids}
+    if card_id is not None:
+        target = cards[card_id]
+        if target is None:
+            raise EditError("That card is not in the catalog.")
+        if any(card is None or card.name != target.name for card in cards.values()):
+            raise EditError("A printing can be chosen only for copies of the same name.")
+    for copy in copies:
+        card = cards[card_id or copy.card_id]
+        assert card is not None  # a copy has a foreign key to its card
+        if (finish or copy.finish) not in (card.finishes or Finish.values):
+            raise EditError(f"{card.name} does not exist in that finish.")
 
 
 def _moved_since(movement_id: int | OuterRef) -> Exists:
@@ -613,7 +768,7 @@ def _price(currency: str) -> Case:
 
 
 def _matching(conditions: list[Condition]) -> QuerySet[Copy]:
-    copies = Copy.objects.all()
+    copies = _owned()
     for condition in conditions:
         copies = copies.filter(to_q(condition))
     return copies
@@ -631,7 +786,8 @@ def _count_owned(rows: list[ImportRow]) -> int:
 
     card_ids = [row.scryfall_id for row in rows]
     groups = (
-        Copy.objects.filter(card_id__in=card_ids)
+        _owned()
+        .filter(card_id__in=card_ids)
         .values_list("card", "finish", "language", "condition")
         .annotate(total=Count("id"))
     )

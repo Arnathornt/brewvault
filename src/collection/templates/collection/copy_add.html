@@ -90,6 +90,7 @@
       <th scope="col">Finish</th>
       <th scope="col">Copies</th>
       <th scope="col">Location now</th>
+      <th scope="col">Undo</th>
     </tr>
   </thead>
   <tbody>
@@ -99,6 +100,15 @@
       <td>{{ row.finish|label }}</td>
       <td>x{{ row.quantity }}</td>
       <td>{{ row.location_name }}</td>
+      <td>
+        {# Once per addition: its rows come together. #}
+        {% ifchanged row.addition_id %}
+        <form method="post" action="{% url 'collection:addition-undo' row.addition_id %}{% querystring %}">
+          {% csrf_token %}
+          <button type="submit" class="secondary" aria-label="Undo the addition of {{ row.name }}">Undo</button>
+        </form>
+        {% endifchanged %}
+      </td>
     </tr>
     {% endfor %}
   </tbody>

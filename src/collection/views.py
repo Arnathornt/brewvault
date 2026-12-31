@@ -11,15 +11,18 @@ from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
-from catalog.services import find_card, search_cards
-from collection.filters import CardIs
+from catalog.services import find_card, printings, search_cards
+from collection.filters import CardIs, CopyIn
 from collection.forms import (
     AddForm,
     CardSearchForm,
+    EditForm,
     FilterForm,
     ImportForm,
     LocationForm,
     MoveForm,
+    RemoveForm,
+    RowsForm,
 )
 from collection.manabox import ManaBoxError, read_export
 from collection.services import (
@@ -27,14 +30,18 @@ from collection.services import (
     AddError,
     AlreadyAdded,
     ConfirmationRequired,
+    EditError,
     LocationNameError,
     MoveError,
+    RemoveError,
     UndoError,
     UnknownCards,
     add_copies,
     all_locations,
+    bring_back_copies,
     count_copies,
     create_location,
+    edit_copies,
     find_location,
     find_movement,
     import_copies,
@@ -43,10 +50,13 @@ from collection.services import (
     list_locations,
     list_moved_copies,
     list_movements,
+    list_removed_copies,
     move_copies,
     movement_routes,
     price_history,
+    remove_copies,
     rename_location,
+    undo_addition,
     undo_movement,
 )
 from collection.templatetags import display
@@ -186,10 +196,142 @@ def movement_new(request: HttpRequest) -> HttpResponse:
         else:
             copies = "copy" if result.moved == 1 else "copies"
             messages.success(request, f"{result.moved} {copies} moved to {result.location_name}.")
-            query = request.GET.urlencode()
-            url = reverse("collection:copy-list")
-            return HttpResponseRedirect(f"{url}?{query}" if query else url)
+            return _redirect_with_query(request, "collection:copy-list")
     return _render_copy_list(request, form)
+
+
+@require_POST
+def copy_selected(request: HttpRequest) -> HttpResponse:
+    """The page to edit or remove the ticked copies."""
+    form = MoveForm(request.POST)
+    if form.is_valid():
+        ids = form.cleaned_data["copy_ids"]
+        if not ids:
+            form.add_error(None, "No copies are selected.")
+        # From an old list: the edit page could only fail.
+        elif count_copies([CopyIn(tuple(ids))]) != len(set(ids)):
+            form.add_error(None, "Some of the ticked copies are no longer in the collection.")
+        else:
+            return _render_copy_edit(request, ids)
+    return _render_copy_list(request, form)
+
+
+@require_POST
+def copy_edit(request: HttpRequest) -> HttpResponse:
+    ids = _posted_copies(request)
+    form = EditForm(request.POST, printings=_printing_choices(ids))
+    if form.is_valid():
+        data = form.cleaned_data
+        try:
+            changed = edit_copies(
+                data["copies"],
+                card_id=_uuid(data.get("card", "")),
+                finish=data["finish"],
+                language=data["language"],
+                condition=data["condition"],
+            )
+        except EditError as error:
+            form.add_error(None, str(error))
+        else:
+            copies = "copy" if changed == 1 else "copies"
+            messages.success(request, f"{changed} {copies} changed.")
+            return _redirect_with_query(request, "collection:copy-list")
+    return _render_copy_edit(request, ids, edit_form=form)
+
+
+@require_POST
+def copy_remove(request: HttpRequest) -> HttpResponse:
+    ids = _posted_copies(request)
+    form = RemoveForm(request.POST)
+    if form.is_valid():
+        reason = form.cleaned_data["reason"]
+        try:
+            removed = remove_copies(form.cleaned_data["copies"], reason)
+        except RemoveError as error:
+            form.add_error(None, str(error))
+        else:
+            copies = "copy" if removed == 1 else "copies"
+            messages.success(request, f"{removed} {copies} removed ({reason}).")
+            return _redirect_with_query(request, "collection:copy-list")
+    return _render_copy_edit(request, ids, remove_form=form)
+
+
+@require_POST
+def addition_undo(request: HttpRequest, addition_id: int) -> HttpResponse:
+    removed = undo_addition(addition_id)
+    if removed:
+        copies = "copy" if removed == 1 else "copies"
+        messages.success(request, f"Addition undone: {removed} {copies} removed (mistake).")
+    else:
+        messages.info(request, "There was nothing left to undo.")
+    return _redirect_with_query(request, "collection:copy-add")
+
+
+@require_http_methods(["GET", "POST"])
+def removal_list(request: HttpRequest) -> HttpResponse:
+    """The copies that left the collection, and the form to bring them back."""
+    form = RowsForm(request.POST if request.method == "POST" else None)
+    if form.is_valid():
+        try:
+            returned = bring_back_copies(form.cleaned_data["copy_ids"])
+        except RemoveError as error:
+            form.add_error(None, str(error))
+        else:
+            copies = "copy" if returned == 1 else "copies"
+            messages.success(request, f"{returned} {copies} back in the collection.")
+            return _redirect_with_query(request, "collection:removal-list")
+    page = Paginator(list_removed_copies(), _ROWS_PER_PAGE).get_page(request.GET.get("page"))
+    context = {
+        "form": form,
+        "page": page,
+        "rows": [_move_fields(request, dict(row)) for row in page],
+    }
+    return render(
+        request, "collection/removal_list.html", context, status=422 if form.errors else 200
+    )
+
+
+def _posted_copies(request: HttpRequest) -> list[int]:
+    form = RemoveForm(request.POST)
+    form.is_valid()
+    ids: list[int] = form.cleaned_data.get("copies", [])
+    return ids
+
+
+def _printing_choices(copy_ids: list[int]) -> list[tuple[str, str]]:
+    """The printings that the copies can change to: none unless they all have one name."""
+    names = {row["name"] for row in list_copies([CopyIn(tuple(copy_ids))])}
+    if len(names) != 1:
+        return []
+    return [
+        (str(card.pk), f"{card.set_name} · {card.set_code.upper()} {card.collector_number}")
+        for card in printings(names.pop())
+    ]
+
+
+def _render_copy_edit(
+    request: HttpRequest,
+    copy_ids: list[int],
+    *,
+    edit_form: EditForm | None = None,
+    remove_form: RemoveForm | None = None,
+) -> HttpResponse:
+    ids = {"copies": ",".join(str(copy_id) for copy_id in copy_ids)}
+    context = {
+        "rows": list_copies([CopyIn(tuple(copy_ids))]),
+        "total": count_copies([CopyIn(tuple(copy_ids))]),
+        "edit_form": edit_form or EditForm(initial=ids, printings=_printing_choices(copy_ids)),
+        "remove_form": remove_form or RemoveForm(initial=ids),
+    }
+    failed = any(form is not None and form.errors for form in (edit_form, remove_form))
+    return render(request, "collection/copy_edit.html", context, status=422 if failed else 200)
+
+
+def _redirect_with_query(request: HttpRequest, view: str) -> HttpResponse:
+    """Go to a page with the filters or search that are in the URL."""
+    query = request.GET.urlencode()
+    url = reverse(view)
+    return HttpResponseRedirect(f"{url}?{query}" if query else url)
 
 
 def _render_copy_list(request: HttpRequest, move_form: MoveForm) -> HttpResponse:

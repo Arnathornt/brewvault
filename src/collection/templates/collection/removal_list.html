@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% load display static %}
+
+{% block title %}Removed · BrewVault{% endblock %}
+
+{% block content %}
+<h1>Removed copies</h1>
+
+{{ form.non_field_errors }}
+
+{% if page %}
+<p>These copies are not in the collection. Tick the ones to bring back: each returns to its location.</p>
+<form method="post" action="{% url 'collection:removal-list' %}{% querystring %}">
+{% csrf_token %}
+<div class="table-box">
+<table>
+  <caption>Removed copies, newest first</caption>
+  <thead>
+    <tr>
+      <th scope="col">
+        <span class="sr-only">Bring back</span>
+        <input type="checkbox" id="select-all" aria-label="Select all rows on this page" hidden>
+      </th>
+      <th scope="col">Card</th>
+      <th scope="col">Details</th>
+      <th scope="col">Location</th>
+      <th scope="col">Reason</th>
+      <th scope="col">Removed (UTC)</th>
+      <th scope="col">Copies</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for row in rows %}
+    <tr>
+      <td><input type="checkbox" name="row" value="{{ row.value }}" aria-label="Select {{ row.label }}"{% if row.ticked %} checked{% endif %}></td>
+      <th scope="row"><a href="{% url 'collection:card-detail' row.card_id %}">{{ row.name }}</a> <span class="meta">{{ row.set_code|upper }} · {{ row.collector_number }}</span></th>
+      <td>{{ row.finish|label }} <span class="meta">{{ row.language|upper }} · {{ row.condition|label }}</span></td>
+      <td>{{ row.location_name }}</td>
+      <td>{{ row.reason|label }}</td>
+      <td>{{ row.removed_at|date:"Y-m-d H:i" }}</td>
+      <td>
+        <div class="flex items-center gap-2">
+        <span class="w-8">x{{ row.quantity }}</span>
+        <input type="number" name="{{ row.quantity_name }}" value="{{ row.chosen }}" min="1" max="{{ row.quantity }}" aria-label="Copies to bring back of {{ row.label }}" class="quantity max-w-20">
+        </div>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+<fieldset class="move-bar"{% if form.errors %} data-open{% endif %}>
+  <legend class="sr-only">Bring back the ticked rows</legend>
+  <p id="selected-count" class="mb-2 self-center font-medium" aria-hidden="true"></p>
+  <button type="submit">Bring back</button>
+</fieldset>
+<p id="selected-status" class="sr-only" aria-live="polite"></p>
+</form>
+
+{% if page.has_other_pages %}
+<nav aria-label="Pages" class="pages">
+  {% if page.has_previous %}<a href="?page={{ page.previous_page_number }}">Previous</a>{% endif %}
+  <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+  {% if page.has_next %}<a href="?page={{ page.next_page_number }}">Next</a>{% endif %}
+</nav>
+{% endif %}
+<script src="{% static 'collection/controls.js' %}"></script>
+{% else %}
+<p>No copies have been removed.</p>
+{% endif %}
+{% endblock %}
