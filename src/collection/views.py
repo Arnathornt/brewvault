@@ -205,9 +205,14 @@ def copy_selected(request: HttpRequest) -> HttpResponse:
     """The page to edit or remove the ticked copies."""
     form = MoveForm(request.POST)
     if form.is_valid():
-        if form.cleaned_data["copy_ids"]:
-            return _render_copy_edit(request, form.cleaned_data["copy_ids"])
-        form.add_error(None, "No copies are selected.")
+        ids = form.cleaned_data["copy_ids"]
+        if not ids:
+            form.add_error(None, "No copies are selected.")
+        # From an old list: the edit page could only fail.
+        elif count_copies([CopyIn(tuple(ids))]) != len(set(ids)):
+            form.add_error(None, "Some of the ticked copies are no longer in the collection.")
+        else:
+            return _render_copy_edit(request, ids)
     return _render_copy_list(request, form)
 
 
@@ -274,7 +279,7 @@ def removal_list(request: HttpRequest) -> HttpResponse:
         else:
             copies = "copy" if returned == 1 else "copies"
             messages.success(request, f"{returned} {copies} back in the collection.")
-            return redirect("collection:removal-list")
+            return _redirect_with_query(request, "collection:removal-list")
     page = Paginator(list_removed_copies(), _ROWS_PER_PAGE).get_page(request.GET.get("page"))
     context = {
         "form": form,

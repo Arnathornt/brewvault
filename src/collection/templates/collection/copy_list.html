@@ -66,7 +66,7 @@
       <td>
         <div class="flex items-center gap-2">
         <span class="w-8">x{{ row.quantity }}</span>
-        <input type="number" name="{{ row.quantity_name }}" value="{{ row.chosen }}" min="1" max="{{ row.quantity }}" aria-label="Copies to move of {{ row.label }}" class="quantity max-w-20">
+        <input type="number" name="{{ row.quantity_name }}" value="{{ row.chosen }}" min="1" max="{{ row.quantity }}" aria-label="Copies chosen of {{ row.label }}" class="quantity max-w-20">
         </div>
       </td>
       <td class="price">{% if currency == "usd" %}{{ row.price_usd|usd }}{% else %}{{ row.price_eur|eur }}{% endif %}{% if row.price_is_old %} <span class="meta">(old price)</span>{% endif %}</td>

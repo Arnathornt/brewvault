@@ -317,7 +317,9 @@ def move_copies(
         # Locked until the end, so the origins recorded are the ones replaced.
         copies = _lock(_owned().filter(pk__in=ids))
         if len(copies) != len(ids):
-            raise MoveError("Some of the copies no longer exist. Nothing was moved.")
+            raise MoveError(
+                "Some of the copies no longer exist in the collection. Nothing was moved."
+            )
 
         destination = _location(location_id, new_location)
         if destination is None:

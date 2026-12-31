@@ -10,7 +10,7 @@
 
 {% if page %}
 <p>These copies are not in the collection. Tick the ones to bring back: each returns to its location.</p>
-<form method="post" action="{% url 'collection:removal-list' %}">
+<form method="post" action="{% url 'collection:removal-list' %}{% querystring %}">
 {% csrf_token %}
 <div class="table-box">
 <table>
