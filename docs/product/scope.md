@@ -14,8 +14,10 @@ more than 3,000 cards and is used once or twice a week.
 
 ManaBox is the first import format, not the only one: CSV exports from other apps must be possible later.
 
-- Import only adds copies. It never removes or changes them. It warns when a file was already imported, or when
-  at least half of its copies are already owned. Every copy remembers its origin.
+- Import only adds copies. It never removes or changes them. The user chooses which binders of a file to
+  import. A binder imported before gets only its new copies, unless the user asks for all of them. A binder never
+  imported gets a warning when at least half of its copies are already owned. Every copy remembers its origin and
+  its binder ([ADR 0025](../adr/0025-binder-on-each-copy.md)).
 - Purchase price, misprint and altered are not stored; the import says how many copies had them.
 - Unlimited locations. Moving means: filter, select several copies, choose the destination.
 - Filters behave like [Scryfall's advanced search](https://scryfall.com/advanced) where both have the filter.
@@ -121,8 +123,19 @@ box:
 - Each of the last 10 additions can be undone: its copies leave as a mistake, even if moved or edited since. A
   copy that already left keeps its reason.
 - Undoing a movement also updates the last location of copies that left.
-- Known limit: the overlap warning of an import counts only owned copies, so a new full export that still has a
-  sold card adds it again.
+- The overlap warning of an import counts only owned copies. A binder imported before also counts the removed
+  ones (see below).
+
+**Import chosen boxes** (designed with the owner on 2027-01-01). A box is a binder of the ManaBox file:
+
+- The file is a full export or the export of one binder. Uploading it adds nothing: the page lists its boxes.
+- One or several boxes are ticked, and all of them are imported or none. Each one suggests the location with its
+  name; another location or a new one can be chosen.
+- A box imported before shows when, and adds only the new copies, or all if asked. Copies that moved or were
+  removed count as imported. An identical card in another box is another card. Ticking a box with a warning
+  confirms it.
+- Known limits: a card moved between binders in ManaBox, or a renamed binder, looks new. Corrections must be made
+  in both apps, or the card is added again.
 
 ## Other import formats (not scheduled)
 

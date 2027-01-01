@@ -13,6 +13,7 @@ Use these words in code, tests, issues and UI.
 | **Language** | Printed language of a copy. It does not affect the price shown. |
 | **Origin** | How a copy entered the collection: an import or added by hand. |
 | **Addition** | One action of adding copies of one card by hand. |
+| **Binder** | The group of a copy in the file it was imported from. It does not change when the copy moves. |
 | **Location** | A user-defined place where copies are kept (a box, a binder, a built deck). |
 | **Movement** | A recorded change of location for one or more copies. It can be undone. |
 | **Removal** | One action of taking copies out of the collection: sold, traded, lost or added by mistake. It can be reversed. |
