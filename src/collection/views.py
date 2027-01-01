@@ -15,6 +15,7 @@ from catalog.services import find_card, printings, search_cards
 from collection.filters import CardIs, CopyIn
 from collection.forms import (
     AddForm,
+    BoxFormSet,
     CardSearchForm,
     EditForm,
     FilterForm,
@@ -29,8 +30,10 @@ from collection.services import (
     SORT_COLUMNS,
     AddError,
     AlreadyAdded,
-    ConfirmationRequired,
+    BoxError,
+    BoxesChanged,
     EditError,
+    ImportRow,
     LocationNameError,
     MoveError,
     RemoveError,
@@ -53,6 +56,7 @@ from collection.services import (
     list_removed_copies,
     move_copies,
     movement_routes,
+    preview_import,
     price_history,
     remove_copies,
     rename_location,
@@ -498,31 +502,57 @@ def import_new(request: HttpRequest) -> HttpResponse:
         if form.is_valid():
             file = form.cleaned_data["file"]
             content = file.read()
-            sha256 = hashlib.sha256(content).hexdigest()
             try:
                 export = read_export(content)
-                context["result"] = import_copies(
-                    export.rows,
-                    file_name=file.name,
-                    sha256=sha256,
-                    # The confirmation names a file, so it cannot cover a different one.
-                    confirmed=request.POST.get("confirm") == sha256,
-                    imports_before=_number(request.POST.get("imports_before")),
-                )
-                context["export"] = export
             except ManaBoxError as error:
                 form.add_error("file", str(error))
-            except UnknownCards as error:
-                form.add_error("file", "Nothing was imported: some cards are not in the catalog.")
-                context["unknown"] = error.rows
-            except ConfirmationRequired as warning:
-                form.add_error("file", "This upload added nothing. Confirm to add the copies.")
-                context["warning"] = warning
-                context["sha256"] = sha256
+            else:
+                context.update(_import_boxes(request, export.rows, file.name, content))
     else:
         form = ImportForm()
     context["form"] = form
-    return render(request, "collection/import.html", context, status=422 if form.errors else 200)
+    formset = context.get("formset")
+    failed = (
+        form.errors
+        or context.get("error")
+        or (formset and formset.is_bound and any(formset.errors))
+    )
+    return render(request, "collection/import.html", context, status=422 if failed else 200)
+
+
+def _import_boxes(
+    request: HttpRequest, rows: list[ImportRow], file_name: str, content: bytes
+) -> dict[str, Any]:
+    """Preview the boxes of a file, or import the ticked ones if this file was previewed."""
+    sha256 = hashlib.sha256(content).hexdigest()
+    previews = preview_import(rows)
+    previewed = request.POST.get("sha256")
+    if previewed != sha256:
+        context: dict[str, Any] = {"formset": BoxFormSet(previews=previews), "sha256": sha256}
+        if previewed:
+            context["notice"] = (
+                "This is a different file from the one you previewed. Nothing was added."
+            )
+        return context
+
+    formset = BoxFormSet(request.POST, previews=previews)
+    context = {"formset": formset, "sha256": sha256}
+    if not formset.is_valid():
+        context["error"] = "Nothing was added. Check the boxes below."
+        return context
+    try:
+        result = import_copies(rows, file_name=file_name, sha256=sha256, boxes=formset.choices())
+    except UnknownCards as error:
+        context["error"] = "Nothing was imported: some cards are not in the catalog."
+        context["unknown"] = error.rows
+    except BoxesChanged as error:
+        context["error"] = str(error)
+        context["formset"] = BoxFormSet(previews=preview_import(rows))
+    except BoxError as error:
+        context["error"] = str(error)
+    else:
+        return {"result": result}
+    return context
 
 
 def _uuid(value: str) -> UUID | None:

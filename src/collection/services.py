@@ -3,7 +3,7 @@
 from collections import Counter
 from collections.abc import Iterable, Mapping
 from dataclasses import asdict, dataclass, fields
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
@@ -65,14 +65,50 @@ class ImportRow:
     finish: str
     language: str
     condition: str
-    location: str
+    location: str  # the binder in the file, suggested as the location
     quantity: int
+    priced: bool = False  # it had a purchase price, which is not stored (ADR 0012)
+    marked: bool = False  # misprint or altered, which is not stored either
 
 
 @dataclass(frozen=True)
 class ImportResult:
     copies: int
     new_locations: list[str]
+    priced_copies: int = 0  # of the added copies
+    marked_copies: int = 0
+
+
+@dataclass(frozen=True)
+class BoxPreview:
+    """What importing one binder of a file would do (ADR 0025)."""
+
+    binder: str
+    copies: int  # in the file
+    new: int  # never imported from this binder
+    seen: int  # copies that ever came from this binder, removed ones included
+    last_import_at: datetime | None
+    owned: int  # copies of the file that match owned copies
+
+    @property
+    def imported(self) -> int:
+        return self.copies - self.new
+
+    @property
+    def warning(self) -> bool:
+        """Whether importing it needs the user to say so."""
+        return self.seen > 0 or self.owned >= self.copies * _OVERLAP_WARNING
+
+
+@dataclass(frozen=True)
+class BoxChoice:
+    """A binder to import, and where to."""
+
+    binder: str
+    location_id: int | None = None
+    new_location: str = ""
+    add_all: bool = False  # also the copies that were imported before
+    seen: int = 0  # as in the preview, so that a choice made on old numbers adds nothing
 
 
 @dataclass(frozen=True)
@@ -150,72 +186,107 @@ class UnknownCards(Exception):
         self.rows = rows
 
 
-class ConfirmationRequired(Exception):
-    def __init__(
-        self, *, imports_before: int, last_import: Import | None, owned: int, total: int
-    ) -> None:
-        super().__init__("The import needs confirmation")
-        self.imports_before = imports_before  # earlier imports of this same file
-        self.already_imported = imports_before > 0
-        self.last_import = last_import  # of this same file
-        self.owned = owned  # copies of the file that match copies already in the collection
-        self.total = total
+class BoxError(Exception):
+    """The chosen boxes cannot be imported. The message is shown to the user."""
+
+
+class BoxesChanged(BoxError):
+    """A box has more copies than when it was previewed, such as after sending a form twice."""
+
+
+def preview_import(rows: list[ImportRow]) -> list[BoxPreview]:
+    """One preview per binder of the file, in the order of the file. It stores nothing."""
+    previews = []
+    for binder, box in _boxes(rows).items():
+        history = Copy.objects.filter(binder=binder).aggregate(
+            seen=Count("id"), last=Max("origin__created_at")
+        )
+        previews.append(
+            BoxPreview(
+                binder=binder,
+                copies=sum(row.quantity for row in box),
+                new=sum(row.quantity for row in _new_rows(binder, box)),
+                seen=history["seen"],
+                last_import_at=history["last"],
+                owned=_count_owned(box),
+            )
+        )
+    return previews
 
 
 def import_copies(
-    rows: list[ImportRow],
-    *,
-    file_name: str,
-    sha256: str,
-    confirmed: bool = False,
-    imports_before: int | None = None,
+    rows: list[ImportRow], *, file_name: str, sha256: str, boxes: list[BoxChoice]
 ) -> ImportResult:
-    """Add one copy per unit of every row, all or nothing. It never changes existing copies."""
-    total = sum(row.quantity for row in rows)
+    """Add the copies of the chosen boxes, all or nothing. It never changes existing copies."""
+    if not boxes:
+        raise BoxError("Tick at least one box.")
+    in_file = _boxes(rows)
+    if len({choice.binder for choice in boxes}) != len(boxes) or any(
+        choice.binder not in in_file for choice in boxes
+    ):
+        raise BoxError("Choose each box of the file once.")
+
     with transaction.atomic():
-        # One import at a time, so that a double click cannot add a file twice. Reads go on.
+        # One import at a time, so that a double click cannot add a box twice. Reads go on.
         with connection.cursor() as cursor:
             cursor.execute("LOCK TABLE collection_import IN SHARE ROW EXCLUSIVE MODE")
 
-        missing = missing_cards(row.scryfall_id for row in rows)
-        if missing:
-            raise UnknownCards([row for row in rows if row.scryfall_id in missing])
-
-        previous = Import.objects.filter(sha256=sha256).count()
-        # A confirmation is used up once the file is imported, so sending it twice adds it once.
-        used_up = imports_before is not None and imports_before != previous
-        if not confirmed or used_up:
-            owned = _count_owned(rows)
-            if previous or owned >= total * _OVERLAP_WARNING:
-                raise ConfirmationRequired(
-                    imports_before=previous,
-                    last_import=Import.objects.filter(sha256=sha256).order_by("-id").first(),
-                    owned=owned,
-                    total=total,
+        chosen = []
+        for choice in boxes:
+            if Copy.objects.filter(binder=choice.binder).count() != choice.seen:
+                raise BoxesChanged(
+                    f"Nothing was added: {choice.binder} was imported in the meantime. "
+                    "Check the boxes again."
                 )
+            box = in_file[choice.binder]
+            chosen.append((choice, box if choice.add_all else _new_rows(choice.binder, box)))
 
-        names = list(dict.fromkeys(row.location for row in rows))
-        locations = {
-            location.name: location for location in Location.objects.filter(name__in=names)
-        }
-        new_names = [name for name in names if name not in locations]
-        for location in Location.objects.bulk_create(Location(name=name) for name in new_names):
-            locations[location.name] = location
+        added = [row for _, box in chosen for row in box]
+        missing = missing_cards(row.scryfall_id for row in added)
+        if missing:
+            raise UnknownCards([row for row in added if row.scryfall_id in missing])
 
-        origin = Import.objects.create(file_name=file_name, sha256=sha256, copy_count=total)
-        Copy.objects.bulk_create(
-            Copy(
-                card_id=row.scryfall_id,
-                location=locations[row.location],
-                finish=row.finish,
-                language=row.language,
-                condition=row.condition,
-                origin=origin,
+        total = sum(row.quantity for row in added)
+        origin = None
+        if total:
+            origin = Import.objects.create(file_name=file_name, sha256=sha256, copy_count=total)
+
+        new_locations: list[str] = []
+        copies: list[Copy] = []
+        for choice, box in chosen:
+            name = choice.new_location.strip()
+            if (choice.location_id is None) == (not name):
+                raise BoxError(f"{choice.binder}: choose an existing location or a new name.")
+            if choice.location_id is not None:
+                location = Location.objects.filter(pk=choice.location_id).first()
+                if location is None:
+                    raise BoxError(f"{choice.binder}: that location does not exist.")
+            if not box:
+                continue
+            if name:
+                location, created = Location.objects.get_or_create(name=name)
+                if created:
+                    new_locations.append(name)
+            copies.extend(
+                Copy(
+                    card_id=row.scryfall_id,
+                    location=location,
+                    finish=row.finish,
+                    language=row.language,
+                    condition=row.condition,
+                    origin=origin,
+                    binder=choice.binder,
+                )
+                for row in box
+                for _ in range(row.quantity)
             )
-            for row in rows
-            for _ in range(row.quantity)
-        )
-    return ImportResult(copies=total, new_locations=new_names)
+        Copy.objects.bulk_create(copies)
+    return ImportResult(
+        copies=total,
+        new_locations=new_locations,
+        priced_copies=sum(row.quantity for row in added if row.priced),
+        marked_copies=sum(row.quantity for row in added if row.marked),
+    )
 
 
 def add_copies(
@@ -772,6 +843,23 @@ def _matching(conditions: list[Condition]) -> QuerySet[Copy]:
     for condition in conditions:
         copies = copies.filter(to_q(condition))
     return copies
+
+
+def _boxes(rows: list[ImportRow]) -> dict[str, list[ImportRow]]:
+    boxes: dict[str, list[ImportRow]] = {}
+    for row in rows:
+        boxes.setdefault(row.location, []).append(row)
+    return boxes
+
+
+def _new_rows(binder: str, rows: list[ImportRow]) -> list[ImportRow]:
+    """What is left of the rows of one binder after taking away what was imported from it.
+
+    Copies match on card, finish, language and condition. Removed copies count too, so this does
+    not start from `_owned` (ADR 0025). A row that is partly imported keeps the rest of its
+    quantity, and a row that is fully imported is left out.
+    """
+    raise NotImplementedError
 
 
 def _count_owned(rows: list[ImportRow]) -> int:

@@ -1,5 +1,5 @@
 from decimal import Decimal
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
 from django import forms
 from django.core.files.uploadedfile import UploadedFile
@@ -22,7 +22,13 @@ from collection.filters import (
 )
 from collection.manabox import MAX_BYTES, MAX_NAME_LENGTH
 from collection.models import Finish, RemovalReason
-from collection.services import MAX_QUANTITY, all_locations, owned_sets
+from collection.services import (
+    MAX_QUANTITY,
+    BoxChoice,
+    BoxPreview,
+    all_locations,
+    owned_sets,
+)
 from collection.templatetags.display import SYMBOL_URL, label
 from collection.widgets import PopoverChoiceField, PopoverSelect
 
@@ -71,6 +77,104 @@ class ImportForm(forms.Form):
         if file.size is None or file.size > MAX_BYTES:
             raise forms.ValidationError("The file is larger than 5 MB")
         return file
+
+
+class BoxForm(forms.Form):
+    """Whether to import one binder of the previewed file, and where to."""
+
+    ticked = forms.BooleanField(required=False)
+    # Sent back, so that a form sent twice adds once.
+    seen = forms.IntegerField(min_value=0, widget=forms.HiddenInput)
+    # Only shown for a binder that was imported before.
+    add = forms.ChoiceField(
+        required=False,
+        choices=[("new", "Add only the new copies"), ("all", "Add all copies")],
+        widget=forms.RadioSelect,
+    )
+    location = PopoverChoiceField(label="Location", required=False)
+    new_location = forms.CharField(
+        label="Or a new location", required=False, max_length=MAX_NAME_LENGTH
+    )
+
+    def __init__(
+        self,
+        *args: Any,
+        preview: BoxPreview,
+        locations: list[tuple[int, str]],
+        **kwargs: Any,
+    ) -> None:
+        super().__init__(*args, **kwargs)
+        self.preview = preview
+        _set_choices(self, "location", "New location", locations)
+
+    def clean(self) -> dict[str, Any]:
+        data = super().clean() or {}
+        typed = data.get("new_location", "")
+        # The suggested name is still in its field when a location is chosen instead.
+        if data.get("location") and typed == self.preview.binder:
+            data["new_location"] = ""
+        elif typed:
+            data["location"] = ""
+        elif data.get("ticked") and not data.get("location"):
+            self.add_error("location", "Choose a location or type a new one.")
+        return data
+
+    def choice(self) -> BoxChoice | None:
+        """What was asked for this box, if it was ticked. Only for a valid form."""
+        data = self.cleaned_data
+        if not data["ticked"]:
+            return None
+        return BoxChoice(
+            binder=self.preview.binder,
+            location_id=int(data["location"]) if data["location"] else None,
+            new_location=data["new_location"],
+            add_all=data["add"] == "all",
+            seen=data["seen"],
+        )
+
+
+if TYPE_CHECKING:
+    _BoxFormSetBase = forms.BaseFormSet[BoxForm]
+else:
+    _BoxFormSetBase = forms.BaseFormSet
+
+
+class _BaseBoxFormSet(_BoxFormSetBase):
+    """One `BoxForm` per previewed binder, filled with what the page suggests."""
+
+    def __init__(self, *args: Any, previews: list[BoxPreview], **kwargs: Any) -> None:
+        self.previews = previews
+        self.locations = all_locations()
+        ids = {name: pk for pk, name in self.locations}
+        initial = [
+            {
+                "ticked": not preview.warning,
+                "seen": preview.seen,
+                "add": "new",
+                "location": ids.get(preview.binder, ""),
+                "new_location": "" if preview.binder in ids else preview.binder,
+            }
+            for preview in previews
+        ]
+        kwargs.update(initial=initial, prefix="box")
+        super().__init__(*args, **kwargs)
+
+    def total_form_count(self) -> int:
+        # The boxes of the file, whatever the request says.
+        return len(self.previews)
+
+    def get_form_kwargs(self, index: int | None) -> dict[str, Any]:
+        assert index is not None  # there is no empty form
+        return {"preview": self.previews[index], "locations": self.locations}
+
+    def choices(self) -> list[BoxChoice]:
+        return [choice for form in self.forms if (choice := form.choice()) is not None]
+
+
+# The factory sets the class attributes; the cast keeps the type of the base.
+BoxFormSet = cast(
+    type[_BaseBoxFormSet], forms.formset_factory(BoxForm, formset=_BaseBoxFormSet, extra=0)
+)
 
 
 def _set_choices(form: forms.Form, field: str, empty: str, choices: list[tuple[Any, str]]) -> None:

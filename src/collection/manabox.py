@@ -2,7 +2,7 @@
 
 import csv
 import io
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal, InvalidOperation
 from uuid import UUID
 
@@ -57,14 +57,14 @@ def read_export(content: bytes) -> Export:
             raise ManaBoxError(f"Missing columns: {', '.join(missing)}")
         for values in reader:
             row = _to_row(values, reader.line_num)
-            rows.append(row)
+            price = _has_price(values.get("Purchase price", ""))
+            mark = _is_marked(values.get("Misprint", "")) or _is_marked(values.get("Altered", ""))
+            rows.append(replace(row, priced=price, marked=mark))
             copies += row.quantity
             if copies > MAX_COPIES:
                 raise ManaBoxError(f"The file has more than {MAX_COPIES} copies")
-            if _has_price(values.get("Purchase price", "")):
-                priced += row.quantity
-            if _is_marked(values.get("Misprint", "")) or _is_marked(values.get("Altered", "")):
-                marked += row.quantity
+            priced += row.quantity if price else 0
+            marked += row.quantity if mark else 0
     except csv.Error as error:
         raise ManaBoxError(f"Line {reader.line_num}: {error}") from error
     if not rows:

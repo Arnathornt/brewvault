@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}Import from ManaBox · BrewVault{% endblock %}
 
@@ -6,8 +7,8 @@
 <h1>Import from ManaBox</h1>
 
 {% if result %}
-<section role="status" class="card max-w-2xl border-good">
-  <h2>Import finished</h2>
+<section role="status" class="card max-w-2xl border-good" data-result>
+  <h2 tabindex="-1" data-focus>Import finished</h2>
   <p>{{ result.copies }} cop{{ result.copies|pluralize:"y,ies" }} added.</p>
   {% if result.new_locations %}
   <p>New locations:</p>
@@ -15,40 +16,74 @@
     {% for name in result.new_locations %}<li>{{ name }}</li>{% endfor %}
   </ul>
   {% endif %}
-  {% if export.priced_copies %}
-  <p>{{ export.priced_copies }} cop{{ export.priced_copies|pluralize:"y,ies" }} had a purchase price, which is not stored.</p>
+  {% if result.priced_copies %}
+  <p>{{ result.priced_copies }} cop{{ result.priced_copies|pluralize:"y,ies" }} had a purchase price, which is not stored.</p>
   {% endif %}
-  {% if export.marked_copies %}
-  <p>{{ export.marked_copies }} cop{{ export.marked_copies|pluralize:"y was,ies were" }} marked as misprint or altered, which is not stored.</p>
+  {% if result.marked_copies %}
+  <p>{{ result.marked_copies }} cop{{ result.marked_copies|pluralize:"y was,ies were" }} marked as misprint or altered, which is not stored.</p>
   {% endif %}
 </section>
 {% endif %}
 
-<p>Importing only adds copies. Export only the cards that are new: a full export adds your collection again.</p>
+<p>Choose a file to see its boxes. Nothing is added until you tick boxes and import them.</p>
 
-<form method="post" enctype="multipart/form-data" class="card max-w-2xl">
+<form method="post" action="{% url 'collection:import-new' %}" enctype="multipart/form-data" data-import>
   {% csrf_token %}
-  <p>
-    {{ form.file.label_tag }}
-    {{ form.file }}
-  </p>
-  {{ form.file.errors }}
+  <div class="card max-w-2xl">
+    <p>
+      {{ form.file.label_tag }}
+      {{ form.file }}
+    </p>
+    {{ form.file.errors }}
+    {% if not formset %}<button type="submit">Show boxes</button>{% endif %}
+  </div>
 
-  {% if warning %}
-  <ul>
-    {% if warning.last_import %}<li>This file was already imported: {{ warning.last_import.copy_count }} cop{{ warning.last_import.copy_count|pluralize:"y was,ies were" }} added on {{ warning.last_import.created_at|date:"Y-m-d H:i" }} UTC.</li>{% endif %}
-    {% if warning.owned %}<li>{{ warning.owned }} of the {{ warning.total }} copies in the file match copies you already own.</li>{% endif %}
-  </ul>
-  <input type="hidden" name="imports_before" value="{{ warning.imports_before }}">
-  <p>
-    <label>
-      <input type="checkbox" id="confirm" name="confirm" value="{{ sha256 }}">
-      Import anyway (choose the file again)
-    </label>
-  </p>
+  {% if notice %}<p role="status" tabindex="-1" data-focus>{{ notice }}</p>{% endif %}
+  {% if error %}<p class="errorlist" role="alert" tabindex="-1" data-focus>{{ error }}</p>{% endif %}
+
+  {% if formset %}
+  <input type="hidden" name="sha256" value="{{ sha256 }}">
+  {{ formset.management_form }}
+  <div class="table-box">
+    <table>
+      <caption>Boxes in the file</caption>
+      <thead>
+        <tr>
+          <th scope="col">Import</th>
+          <th scope="col">Box</th>
+          <th scope="col">Copies</th>
+          <th scope="col">In your collection</th>
+          <th scope="col">Destination</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for box in formset %}
+        <tr>
+          <td>{{ box.ticked }}{{ box.seen }}{{ box.seen.errors }}</td>
+          <th scope="row"><label for="{{ box.ticked.id_for_label }}">{{ box.preview.binder }}</label></th>
+          <td>{{ box.preview.copies }}</td>
+          <td>
+            {% if box.preview.seen %}
+            <p>Imported before{% if box.preview.last_import_at %}, last on {{ box.preview.last_import_at|date:"Y-m-d" }}{% endif %}: {{ box.preview.imported }} already imported, {% if box.preview.new %}{{ box.preview.new }} new{% else %}nothing new{% endif %}.</p>
+            <fieldset>
+              <legend class="sr-only">What to add from {{ box.preview.binder }}</legend>
+              {{ box.add }}
+            </fieldset>
+            {% elif box.preview.warning %}
+            {{ box.preview.owned }} of the {{ box.preview.copies }} copies match copies you already own.
+            {% else %}
+            New box.
+            {% endif %}
+          </td>
+          <td>{{ box.location.as_field_group }}{{ box.new_location.as_field_group }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <button type="submit">Import ticked boxes</button>
+  <noscript><p class="meta">Choose the file again before importing.</p></noscript>
   {% endif %}
-
-  <button type="submit">Import</button>
 </form>
 
 {% if unknown %}
@@ -67,4 +102,6 @@
 </table>
 </div>
 {% endif %}
+<script src="{% static 'collection/controls.js' %}"></script>
+<script src="{% static 'collection/import.js' %}"></script>
 {% endblock %}

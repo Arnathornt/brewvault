@@ -70,6 +70,8 @@ class Copy(models.Model):
     card = models.ForeignKey("catalog.Card", on_delete=models.PROTECT)
     location = models.ForeignKey(Location, on_delete=models.PROTECT)
     finish = models.TextField(choices=Finish.choices)
+    # The binder in the imported file (ADR 0025). It never changes. Empty for copies added by hand.
+    binder = models.TextField(default="", blank=True)
     language = models.TextField()
     condition = models.TextField()
     # Empty for copies added by hand.
