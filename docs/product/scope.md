@@ -149,7 +149,7 @@ box:
 
 Ideas and small defects that are not part of any phase are GitHub issues with the
 [`future` label](https://github.com/Arnathornt/BrewVault/issues?q=is%3Aissue+label%3Afuture). They are reconsidered when the planned
-phases are finished. Record new ones there, not here.
+phases are finished, or earlier if the review signal of an ADR fires. Record new ones there, not here.
 
 ## External data
 
