@@ -71,7 +71,10 @@ function setUpSelects(root) {
       let choice = event.target;
       if (event.target === search) {
         // With nothing typed, Enter only closes. A search never picks "Any set" and the like.
-        const match = search.value.trim() && visible().find((option) => !("empty" in option.dataset));
+        const wanted = search.value.trim().toLowerCase();
+        const found = wanted ? visible().filter((option) => !("empty" in option.dataset)) : [];
+        // The exact name first: "ramp" must not choose "combat ramp".
+        const match = found.find((option) => option.querySelector(".select-title").textContent.toLowerCase() === wanted) || found[0];
         choice = match ? match.querySelector("input") : null;
         if (several && choice) {
           // Ready to search for the next one.

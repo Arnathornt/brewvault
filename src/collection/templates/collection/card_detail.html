@@ -16,7 +16,7 @@
 
 {% if tags %}
 <h2>Oracle tags</h2>
-<ul class="flex flex-wrap gap-x-4 gap-y-1">
+<ul class="flex list-none flex-wrap gap-x-4 gap-y-1 pl-0">
   {% for tag_id, name in tags %}
   <li><a href="{% url 'collection:copy-list' %}?tag={{ tag_id }}">{{ name }}</a></li>
   {% endfor %}
