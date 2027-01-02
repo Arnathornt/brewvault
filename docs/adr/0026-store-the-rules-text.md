@@ -28,6 +28,18 @@ No index yet.
   (`make refresh-catalog`). Django's system checks now ask the database for its version, so the migrations step
   of `make check`, which has no database, skips them; an integration test runs them.
 
+## Measured (2027-01-02)
+Made-up data on the development machine: 111,000 cards, 60,000 copies of 30,000 of them, medians of 5 runs.
+
+| | No filter | Rules text `draw card` |
+|---|---|---|
+| First 100 rows | 79 ms | 106 ms |
+| Count of rows | 141 ms | 123 ms |
+| Count of copies | 6 ms | 83 ms |
+| Whole page | 317 ms | 398 ms |
+
+Loading the 111,000 cards took 4.4 s. Most of the page time is not the text filter.
+
 ## What we learn
 Derived data: calculating it on read or on write, and generated columns.
 
