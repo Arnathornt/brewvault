@@ -11,7 +11,7 @@
     <div class="select-options">
       {% for option in widget.options %}
       <label class="select-option">
-        <input type="checkbox" name="{{ option.name }}" value="{{ option.value }}"{% include "django/forms/widgets/attrs.html" with widget=option %}>
+        <input type="checkbox" name="{{ option.name }}" value="{{ option.value }}"{% if option.selected %} checked{% endif %}>
         <span class="select-title">{{ option.label }}</span>
       </label>
       {% endfor %}
