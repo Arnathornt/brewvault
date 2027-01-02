@@ -13,7 +13,14 @@ from uuid import UUID
 
 import pytest
 
-from catalog.scryfall import ScryfallError, download_default_cards, read_cards
+from catalog.scryfall import (
+    ScryfallError,
+    download_default_cards,
+    download_oracle_tags,
+    read_cards,
+    read_tags,
+)
+from catalog.tags import TagData
 
 ORACLE_ID = "00000000-0000-0000-0000-00000000000a"
 
@@ -327,3 +334,57 @@ def test_a_card_without_rules_text_has_an_empty_one(tmp_path: Path) -> None:
     [card] = read_cards(write_bulk(tmp_path / "bulk.gz", raw_card()))
 
     assert card.oracle_text == ""
+
+
+def tags_file(tmp_path: Path, *tags: dict[str, Any]) -> Path:
+    path = tmp_path / "tags.gz"
+    path.write_bytes(gzip.compress("".join(f"{json.dumps(tag)}\n" for tag in tags).encode()))
+    return path
+
+
+RAW_TAG = {
+    "object": "tag",
+    "id": str(UUID(int=1)),
+    "label": "spot removal",
+    "slug": "spot-removal",
+    "type": "oracle",
+    "parent_ids": [str(UUID(int=2))],
+    "taggings": [{"oracle_id": ORACLE_ID, "weight": "median"}],
+}
+
+
+def test_reads_an_oracle_tag(tmp_path: Path) -> None:
+    assert list(read_tags(tags_file(tmp_path, RAW_TAG))) == [
+        TagData(
+            id=UUID(int=1),
+            name="spot removal",
+            slug="spot-removal",
+            parent_ids=(UUID(int=2),),
+            oracle_ids=(UUID(ORACLE_ID),),
+        )
+    ]
+
+
+def test_fails_on_a_tag_with_a_missing_field(tmp_path: Path) -> None:
+    broken = {key: value for key, value in RAW_TAG.items() if key != "taggings"}
+
+    with pytest.raises(ScryfallError, match="line 2"):
+        list(read_tags(tags_file(tmp_path, RAW_TAG, broken)))
+
+
+@pytest.mark.parametrize("contents", [b"", gzip.compress(b""), b"not gzip"])
+def test_fails_on_an_empty_or_damaged_tags_file(tmp_path: Path, contents: bytes) -> None:
+    path = tmp_path / "tags.gz"
+    path.write_bytes(contents)
+
+    with pytest.raises(ScryfallError):
+        list(read_tags(path))
+
+
+def test_downloads_the_oracle_tags(tmp_path: Path, scryfall_server: Any) -> None:
+    download_oracle_tags(tmp_path / "tags.gz")
+
+    assert (tmp_path / "tags.gz").read_bytes() == b"file contents"
+    first = scryfall_server.call_args_list[0].args[0]
+    assert first.full_url == "https://api.scryfall.com/bulk-data/oracle-tags"
+    assert first.get_header("User-agent").startswith("brewvault/")

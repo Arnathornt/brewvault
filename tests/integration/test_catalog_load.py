@@ -1,5 +1,6 @@
 import dataclasses
 import gzip
+import json
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -189,8 +190,15 @@ def test_the_command_downloads_loads_and_reports(capsys: pytest.CaptureFixture[s
     def fake_download(destination: Path) -> None:
         destination.write_bytes(gzip.compress(line.encode()))
 
-    target = "catalog.management.commands.refresh_catalog.download_default_cards"
-    with patch(target, side_effect=fake_download):
+    def fake_tags(destination: Path) -> None:
+        tag = {"id": str(UUID(int=1)), "label": "ramp", "slug": "ramp", "taggings": []}
+        destination.write_bytes(gzip.compress(json.dumps(tag | {"parent_ids": []}).encode()))
+
+    command = "catalog.management.commands.refresh_catalog"
+    with (
+        patch(f"{command}.download_default_cards", side_effect=fake_download),
+        patch(f"{command}.download_oracle_tags", side_effect=fake_tags),
+    ):
         call_command("refresh_catalog")
 
     assert "1 new, 0 changed, 0 no longer in the file" in capsys.readouterr().out
