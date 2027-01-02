@@ -234,3 +234,17 @@ def test_stores_and_updates_the_finishes() -> None:
 
     assert result == LoadResult(new=0, changed=1, missing=0)
     assert Card.objects.get().finishes == ["foil"]
+
+
+def test_stores_and_updates_the_rules_text() -> None:
+    first = dataclasses.replace(card(1), oracle_text="Reach (It blocks flying.)\nDraw a card.")
+    load_cards([first])
+    stored = Card.objects.get()
+    assert stored.oracle_text == "Reach (It blocks flying.)\nDraw a card."
+    assert stored.rules_text == "Reach\nDraw a card."
+
+    assert load_cards([first]) == LoadResult(new=0, changed=0, missing=0)
+    result = load_cards([dataclasses.replace(card(1), oracle_text="Haste (It attacks.)")])
+
+    assert result == LoadResult(new=0, changed=1, missing=0)
+    assert Card.objects.get().rules_text == "Haste"

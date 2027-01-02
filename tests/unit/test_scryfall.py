@@ -288,3 +288,42 @@ def test_a_card_without_finishes_has_none(tmp_path: Path) -> None:
     [card] = read_cards(write_bulk(tmp_path / "bulk.gz", raw_card()))
 
     assert card.finishes == []
+
+
+def test_reads_the_rules_text_with_its_reminder_text(tmp_path: Path) -> None:
+    text = "Reach (This creature can block creatures with flying.)\nDraw a card."
+
+    [card] = read_cards(write_bulk(tmp_path / "bulk.gz", raw_card(oracle_text=text)))
+
+    assert card.oracle_text == text
+
+
+def test_joins_the_rules_texts_of_the_faces(tmp_path: Path) -> None:
+    faces = [{"oracle_text": "Flying"}, {"oracle_text": ""}, {"oracle_text": "Draw a card."}]
+    raw = raw_card(card_faces=faces)
+
+    [card] = read_cards(write_bulk(tmp_path / "bulk.gz", raw))
+
+    assert card.oracle_text == "Flying\n//\nDraw a card."
+
+
+def test_a_reversible_card_has_its_rules_text_once(tmp_path: Path) -> None:
+    face = {
+        "oracle_id": ORACLE_ID,
+        "cmc": 3.0,
+        "type_line": "Instant",
+        "oracle_text": "Draw a card.",
+    }
+    reversible = raw_card(layout="reversible_card", card_faces=[face, face])
+    for field in ("oracle_id", "cmc", "type_line"):
+        del reversible[field]
+
+    [card] = read_cards(write_bulk(tmp_path / "bulk.gz", reversible))
+
+    assert card.oracle_text == "Draw a card."
+
+
+def test_a_card_without_rules_text_has_an_empty_one(tmp_path: Path) -> None:
+    [card] = read_cards(write_bulk(tmp_path / "bulk.gz", raw_card()))
+
+    assert card.oracle_text == ""

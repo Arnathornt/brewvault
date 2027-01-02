@@ -20,6 +20,7 @@ from collection.filters import (
     NameContains,
     PriceBetween,
     RarityIn,
+    RulesTextHas,
     SetIs,
     TypeHasWords,
 )
@@ -528,3 +529,66 @@ def test_the_currency_can_be_changed_when_a_price_range_finds_nothing(client: Cl
 
     assert "No copies match" in body
     assert 'href="/copies/?price_min=1&amp;currency=usd"' in body
+
+
+def worded(number: int, name: str, text: str) -> CardData:
+    return replace(card(number, name), oracle_text=text)
+
+
+@pytest.fixture
+def texts() -> None:
+    cards = [
+        worded(1, "Flyer", "Flying"),
+        worded(2, "Spider", "Reach (This creature can block creatures with flying.)"),
+        worded(3, "Scholar", "When this enters, draw a card."),
+        worded(4, "Diviner", "{T}: Draws two cards, then discard one."),
+        worded(5, "Vanilla", ""),
+        worded(6, "Percent", "Deals 100% of_it."),
+        worded(7, "Maker", "Create a token (It's an artifact.) with haste."),
+        worded(8, "Coward", "This creature can't block."),
+    ]
+    load_cards(cards)
+    for data in cards:
+        add(data.scryfall_id.int)
+
+
+@pytest.mark.parametrize(
+    ("parts", "found"),
+    [
+        (("card", "draw"), {"Scholar", "Diviner"}),
+        (("draw a card",), {"Scholar"}),
+        (("DRAW",), {"Scholar", "Diviner"}),
+        (("flying",), {"Flyer"}),
+        (("flying", "reach"), set()),
+        (("token with haste",), {"Maker"}),
+        (("100%",), {"Percent"}),
+        (("_",), {"Percent"}),
+    ],
+)
+def test_the_rules_text_has_every_part(
+    texts: None, parts: tuple[str, ...], found: set[str]
+) -> None:
+    assert names(RulesTextHas(parts)) == found
+
+
+@pytest.mark.parametrize(
+    ("typed", "found"),
+    [
+        ("card draw", {"Scholar", "Diviner"}),
+        ('"draw a card"', {"Scholar"}),
+        ('enters "a card" draw', {"Scholar"}),
+        ("“draw a card”", {"Scholar"}),
+        ('"card draw', {"Scholar", "Diviner"}),
+        ("can’t", {"Coward"}),
+    ],
+)
+def test_the_page_filters_by_rules_text(
+    client: Client, texts: None, typed: str, found: set[str]
+) -> None:
+    status, _, listed = get(client, text=typed)
+
+    assert (status, listed) == (200, found)
+
+
+def test_empty_quotes_do_not_filter(client: Client, texts: None) -> None:
+    assert len(get(client, text='""')[2]) == 8
