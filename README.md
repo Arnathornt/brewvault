@@ -1,4 +1,4 @@
-# brewvault
+# BrewVault
 
 A self-hosted manager for a Magic: The Gathering card collection that will grow into a deck lab.
 *Vault* is the collection; *brew* is a deck of your own.
