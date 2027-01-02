@@ -39,6 +39,9 @@ TEMPLATES = [
 ]
 WSGI_APPLICATION = "config.wsgi.application"
 # Notices such as "3 copies moved" travel in a cookie, so they need no sessions (ADR 0008).
+# The import page sends up to 5 fields per box of the file, ticked or not.
+DATA_UPLOAD_MAX_NUMBER_FIELDS = 5_000
+
 MESSAGE_STORAGE = "django.contrib.messages.storage.cookie.CookieStorage"
 
 DATABASES = {

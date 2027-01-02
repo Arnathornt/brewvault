@@ -65,8 +65,9 @@ again the same day replaces them. It refuses if the catalog was loaded more than
 first (`make refresh-catalog`, or `make sample` with made-up cards). Follow a card name at `/copies/` to see
 its history.
 
-To import your collection, export it as CSV from ManaBox and upload it at `/imports/new/`. Importing only adds
-copies, so later exports should contain only the new cards.
+To import your collection, export it as CSV from ManaBox and upload it at `/imports/new/`. The page shows the
+boxes (ManaBox binders) of the file: tick the ones to import and choose where they go. Importing only adds
+copies. A box that was imported before adds only its new cards, so keep ManaBox and BrewVault equal.
 
 To add cards by hand, open `/copies/add/`. Find a printing by part of its name, or by set code and collector
 number, and choose the finish and the location. Location, set, language and condition stay for the next card.

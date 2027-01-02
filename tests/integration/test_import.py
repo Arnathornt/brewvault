@@ -1,7 +1,9 @@
 import threading
 from collections.abc import Iterable
 from contextlib import suppress
+from dataclasses import replace
 from decimal import Decimal
+from typing import Any
 from unittest.mock import patch
 from uuid import UUID
 
@@ -13,11 +15,16 @@ from django.test import Client
 from catalog.services import CardData, load_cards, missing_cards
 from collection.models import Copy, Import, Location
 from collection.services import (
-    ConfirmationRequired,
+    BoxChoice,
+    BoxError,
+    BoxesChanged,
     ImportResult,
     ImportRow,
     UnknownCards,
+    add_copies,
     import_copies,
+    preview_import,
+    remove_copies,
 )
 
 pytestmark = pytest.mark.django_db
@@ -63,8 +70,27 @@ def row(
     )
 
 
-def run(rows: list[ImportRow], sha256: str = "a" * 64, confirmed: bool = False) -> ImportResult:
-    return import_copies(rows, file_name="export.csv", sha256=sha256, confirmed=confirmed)
+def choices(rows: list[ImportRow], *binders: str, add_all: bool = False) -> list[BoxChoice]:
+    """The named boxes, or all of them, each into the location with its name."""
+    return [
+        BoxChoice(box.binder, new_location=box.binder, add_all=add_all, seen=box.seen)
+        for box in preview_import(rows)
+        if not binders or box.binder in binders
+    ]
+
+
+def run(
+    rows: list[ImportRow],
+    sha256: str = "a" * 64,
+    boxes: list[BoxChoice] | None = None,
+    add_all: bool = False,
+) -> ImportResult:
+    return import_copies(
+        rows,
+        file_name="export.csv",
+        sha256=sha256,
+        boxes=choices(rows, add_all=add_all) if boxes is None else boxes,
+    )
 
 
 def stored() -> tuple[int, int, int]:
@@ -115,54 +141,216 @@ def test_a_database_error_stores_nothing(catalog: None) -> None:
     assert stored() == (0, 0, 0)
 
 
-def test_the_same_file_asks_for_confirmation(catalog: None) -> None:
+def test_the_same_file_again_adds_nothing(catalog: None) -> None:
     run([row(1)])
 
-    with pytest.raises(ConfirmationRequired) as warning:
-        run([row(1)])
+    result = run([row(1)])
 
-    assert warning.value.already_imported
+    assert result.copies == 0
     assert stored() == (1, 1, 1)
 
-    run([row(1)], confirmed=True)
 
-    assert stored() == (2, 1, 2)
+def test_a_box_that_grew_adds_only_the_new_copies(catalog: None) -> None:
+    run([row(1, quantity=3)])
 
+    result = run([row(1, quantity=5), row(2)], sha256="b" * 64)
 
-def test_a_full_export_with_new_cards_asks_for_confirmation(catalog: None) -> None:
-    run([row(1), row(2)])
-
-    with pytest.raises(ConfirmationRequired) as warning:
-        run([row(1), row(2), row(3), row(4)], sha256="b" * 64)
-
-    assert not warning.value.already_imported
-    assert (warning.value.owned, warning.value.total) == (2, 4)
-    assert stored() == (2, 1, 1)
+    assert result.copies == 3
+    assert Copy.objects.filter(card_id=UUID(int=1)).count() == 5
 
 
-def test_copies_moved_to_another_location_still_overlap(catalog: None) -> None:
+def test_a_box_that_grew_can_add_everything(catalog: None) -> None:
+    run([row(1)])
+
+    result = run([row(1), row(2)], sha256="b" * 64, add_all=True)
+
+    assert result.copies == 2
+    assert Copy.objects.count() == 3
+
+
+def test_identical_rows_are_counted_together(catalog: None) -> None:
+    run([row(1, quantity=2)])
+
+    result = run([row(1, quantity=2), row(1, quantity=2, line=3)], sha256="b" * 64)
+
+    assert result.copies == 2
+
+
+def test_a_moved_copy_counts_as_imported(catalog: None) -> None:
     run([row(1), row(2)])
     Copy.objects.update(location=Location.objects.create(name="Deck"))
 
-    with pytest.raises(ConfirmationRequired):
-        run([row(1), row(2)], sha256="b" * 64)
+    assert run([row(1), row(2)], sha256="b" * 64).copies == 0
 
 
-def test_a_new_box_with_few_matches_needs_no_confirmation(catalog: None) -> None:
-    run([row(1), row(2)])
+def test_a_removed_copy_counts_as_imported(catalog: None) -> None:
+    run([row(1)])
+    remove_copies(Copy.objects.values_list("pk", flat=True), "sold")
 
-    result = run([row(1), row(3), row(4)], sha256="b" * 64)
-
-    assert result.copies == 3
+    assert run([row(1)], sha256="b" * 64).copies == 0
 
 
-def test_the_overlap_counts_quantities_and_finishes(catalog: None) -> None:
+def test_an_identical_card_in_another_box_is_added(catalog: None) -> None:
+    run([row(1)])
+
+    result = run([row(1, location="Box 2")], sha256="b" * 64)
+
+    assert result.copies == 1
+    assert Copy.objects.count() == 2
+
+
+def test_the_destination_does_not_change_the_box(catalog: None) -> None:
+    run([row(1)], boxes=[BoxChoice("Box 1", new_location="Shelf", seen=0)])
+
+    assert Copy.objects.get().binder == "Box 1"
+    assert run([row(1)], sha256="b" * 64).copies == 0
+
+
+def test_a_copy_added_by_hand_has_no_box(catalog: None) -> None:
+    add_copies(
+        UUID(int=1),
+        finish="normal",
+        language="en",
+        condition="near_mint",
+        quantity=1,
+        key=UUID(int=500),
+        new_location="Box 1",
+    )
+
+    assert Copy.objects.get().binder == ""
+    assert run([row(1)]).copies == 1
+
+
+def test_a_card_corrected_in_both_apps_is_recognised(catalog: None) -> None:
+    run([row(1)])
+    Copy.objects.update(condition="played")
+
+    assert run([replace(row(1), condition="played")], sha256="b" * 64).copies == 0
+
+
+def test_a_card_corrected_only_here_is_added_again(catalog: None) -> None:
+    run([row(1)])
+    Copy.objects.update(condition="played")
+
+    assert run([row(1)], sha256="b" * 64).copies == 1
+
+
+def test_a_box_with_fewer_cards_removes_nothing(catalog: None) -> None:
+    run([row(1, quantity=3)])
+
+    result = run(
+        [row(1, quantity=2)],
+        sha256="b" * 64,
+        boxes=[BoxChoice("Box 1", new_location="Elsewhere", seen=3)],
+    )
+
+    assert result == ImportResult(copies=0, new_locations=[])
+    assert stored() == (3, 1, 1)
+
+
+def test_only_the_chosen_boxes_are_added(catalog: None) -> None:
+    rows = [row(1), row(2, location="Box 2"), row(3, location="Box 3")]
+
+    result = run(rows, boxes=choices(rows, "Box 1", "Box 3"))
+
+    assert result == ImportResult(copies=2, new_locations=["Box 1", "Box 3"])
+    assert not Location.objects.filter(name="Box 2").exists()
+    assert Import.objects.get().copy_count == 2
+
+
+def test_a_box_can_go_to_an_existing_location(catalog: None) -> None:
+    shelf = Location.objects.create(name="Shelf")
+
+    result = run([row(1)], boxes=[BoxChoice("Box 1", location_id=shelf.pk, seen=0)])
+
+    assert result.new_locations == []
+    assert Copy.objects.get().location == shelf
+
+
+def test_two_boxes_can_go_to_one_location(catalog: None) -> None:
+    rows = [row(1), row(2, location="Box 2")]
+    boxes = [BoxChoice(name, new_location="Shelf", seen=0) for name in ("Box 1", "Box 2")]
+
+    result = run(rows, boxes=boxes)
+
+    assert result.new_locations == ["Shelf"]
+    assert Copy.objects.filter(location__name="Shelf").count() == 2
+
+
+@pytest.mark.parametrize(
+    "boxes",
+    [
+        [],
+        [BoxChoice("No such box", new_location="Shelf", seen=0)],
+        [BoxChoice("Box 1", seen=0)],
+        [BoxChoice("Box 1", location_id=999_999, seen=0)],
+        [BoxChoice("Box 1", location_id=1, new_location="Shelf", seen=0)],
+        [
+            BoxChoice("Box 1", new_location="Shelf", seen=0),
+            BoxChoice("Box 2", location_id=999_999, seen=0),
+        ],
+    ],
+)
+def test_a_wrong_choice_stores_nothing(catalog: None, boxes: list[BoxChoice]) -> None:
+    with pytest.raises(BoxError):
+        run([row(1), row(2, location="Box 2")], boxes=boxes)
+
+    assert stored() == (0, 0, 0)
+
+
+def test_an_unknown_card_in_another_box_blocks_nothing(catalog: None) -> None:
+    rows = [row(1), row(99, location="Box 2", line=3)]
+
+    assert run(rows, boxes=choices(rows, "Box 1")).copies == 1
+
+
+@pytest.mark.parametrize("add_all", [False, True])
+def test_the_same_choices_sent_twice_add_once(catalog: None, add_all: bool) -> None:
+    boxes = choices([row(1)], add_all=add_all)
+    run([row(1)], boxes=boxes)
+
+    with pytest.raises(BoxesChanged):
+        run([row(1)], boxes=boxes)
+
+    assert stored() == (1, 1, 1)
+
+
+def test_the_preview_describes_each_box_and_stores_nothing(catalog: None) -> None:
+    run([row(1, quantity=2)])
+    before = stored()
+
+    old, new = preview_import([row(1, quantity=2), row(2), row(3, location="Box 2", quantity=4)])
+
+    assert (old.binder, old.copies, old.imported, old.new, old.seen) == ("Box 1", 3, 2, 1, 2)
+    assert old.last_import_at == Import.objects.get().created_at
+    assert old.warning
+    assert (new.binder, new.copies, new.imported, new.new, new.seen) == ("Box 2", 4, 0, 4, 0)
+    assert new.last_import_at is None
+    assert not new.warning
+    assert stored() == before
+
+
+def test_a_new_box_that_is_half_owned_has_a_warning(catalog: None) -> None:
     run([row(1)])
 
     # Only one of the four normal copies is owned, and the foil one is a different copy.
-    result = run([row(1, quantity=4), row(1, finish="foil")], sha256="b" * 64)
+    (few,) = preview_import([row(1, quantity=4, location="A"), row(1, finish="foil", location="A")])
+    (half,) = preview_import([row(1, location="B"), row(2, location="B")])
 
-    assert result.copies == 5
+    assert (few.owned, few.warning) == (1, False)
+    assert (half.owned, half.warning) == (1, True)
+
+
+def test_the_notices_count_only_the_added_copies(catalog: None) -> None:
+    run([row(1)])
+    rows = [
+        replace(row(1, quantity=3), priced=True),
+        replace(row(2, location="Box 2"), priced=True, marked=True),
+    ]
+
+    result = run(rows, sha256="b" * 64, boxes=choices(rows, "Box 1"))
+
+    assert (result.priced_copies, result.marked_copies) == (2, 0)
 
 
 @pytest.mark.django_db(transaction=True)
@@ -176,12 +364,13 @@ def test_two_imports_of_one_file_at_once_add_it_once(catalog: None) -> None:
         return missing_cards(ids)
 
     outcomes: list[str] = []
+    boxes = choices([row(1)])
 
     def attempt() -> None:
         try:
-            run([row(1)])
+            run([row(1)], boxes=boxes)
             outcomes.append("imported")
-        except ConfirmationRequired:
+        except BoxesChanged:
             outcomes.append("warned")
         finally:
             connection.close()
@@ -217,8 +406,49 @@ def test_the_page_shows_the_form(client: Client) -> None:
     assert "csrfmiddlewaretoken" in body
 
 
+URL = "/imports/new/"
+
+
+def boxes_file(*lines: tuple[str, int]) -> SimpleUploadedFile:
+    """An export with one copy of a made-up card in each (binder, card number) line."""
+    rows = [
+        f"{binder},binder,Made-up Card {number},normal,1,{UUID(int=number)},near_mint,en,false"
+        for binder, number in lines
+    ]
+    return SimpleUploadedFile("export.csv", "\n".join([HEADER, *rows]).encode(), "text/csv")
+
+
+def form_data(response: Any) -> dict[str, Any]:
+    """What a browser would send from the preview as it is."""
+    formset = response.context["formset"]
+    data: dict[str, Any] = {"sha256": response.context["sha256"]}
+    for form in (formset.management_form, *formset):
+        for field in form:
+            value = field.value()
+            if not (value is None or value is False or value == ""):
+                data[field.html_name] = value
+    return data
+
+
+def send(client: Client, *numbers: int, **changes: Any) -> Any:
+    """Preview a file and import it with what the page suggests, plus the changes."""
+    data = form_data(client.post(URL, {"file": upload(*numbers)}))
+    data.update({name.replace("__", "-"): value for name, value in changes.items()})
+    return client.post(URL, {"file": upload(*numbers), **data})
+
+
+def test_the_first_upload_adds_nothing(client: Client, catalog: None) -> None:
+    response = client.post(URL, {"file": upload(1, 2)})
+
+    assert response.status_code == 200
+    body = response.content.decode()
+    assert "Box &lt;1&gt;" in body
+    assert 'name="box-0-ticked"' in body
+    assert stored() == (0, 0, 0)
+
+
 def test_the_page_imports_the_file_and_reports(client: Client, catalog: None) -> None:
-    response = client.post("/imports/new/", {"file": upload(1, 2)})
+    response = send(client, 1, 2)
 
     assert response.status_code == 200
     body = response.content.decode()
@@ -239,7 +469,7 @@ def test_the_page_rejects_an_invalid_file(client: Client) -> None:
 
 
 def test_the_page_lists_unknown_cards(client: Client, catalog: None) -> None:
-    response = client.post("/imports/new/", {"file": upload(99)})
+    response = send(client, 99)
 
     assert response.status_code == 422
     body = response.content.decode()
@@ -247,31 +477,77 @@ def test_the_page_lists_unknown_cards(client: Client, catalog: None) -> None:
     assert "make refresh-catalog" in body
 
 
-def test_the_page_asks_before_importing_a_file_again(client: Client, catalog: None) -> None:
-    client.post("/imports/new/", {"file": upload(1)})
+def test_a_box_imported_before_is_not_ticked(client: Client, catalog: None) -> None:
+    send(client, 1)
 
-    warning = client.post("/imports/new/", {"file": upload(1)})
+    response = client.post(URL, {"file": upload(1)})
 
-    assert warning.status_code == 422
-    assert "Import anyway" in warning.content.decode()
-    sha256 = Import.objects.get().sha256
-    assert f'value="{sha256}"' in warning.content.decode()
+    assert "box-0-ticked" not in form_data(response)
+    assert "Imported before" in response.content.decode()
 
-    confirmed = client.post("/imports/new/", {"file": upload(1), "confirm": sha256})
 
-    assert confirmed.status_code == 200
+def test_ticking_a_box_imported_before_can_add_it_all(client: Client, catalog: None) -> None:
+    send(client, 1)
+
+    response = send(client, 1, box__0__ticked="on", box__0__add="all")
+
+    assert response.status_code == 200
     assert stored() == (4, 1, 2)
 
 
-def test_a_confirmation_does_not_cover_another_file(client: Client, catalog: None) -> None:
-    client.post("/imports/new/", {"file": upload(1)})
-    client.post("/imports/new/", {"file": upload(2)})
-    first_sha256 = Import.objects.earliest("id").sha256
-
-    response = client.post("/imports/new/", {"file": upload(2), "confirm": first_sha256})
+def test_ticking_nothing_is_an_error(client: Client, catalog: None) -> None:
+    response = send(client, 1, box__0__ticked="")
 
     assert response.status_code == 422
-    assert stored() == (4, 1, 2)
+    assert "Tick at least one box" in response.content.decode()
+    assert stored() == (0, 0, 0)
+
+
+def test_only_the_ticked_box_is_imported(client: Client, catalog: None) -> None:
+    lines = ("Red", 1), ("Blue", 2)
+    data = form_data(client.post(URL, {"file": boxes_file(*lines)}))
+    del data["box-0-ticked"]
+
+    client.post(URL, {"file": boxes_file(*lines), **data})
+
+    assert list(Copy.objects.values_list("location__name", flat=True)) == ["Blue"]
+
+
+def test_an_existing_location_replaces_the_suggested_name(client: Client, catalog: None) -> None:
+    shelf = Location.objects.create(name="Shelf")
+
+    send(client, 1, box__0__location=str(shelf.pk))
+
+    assert set(Copy.objects.values_list("location__name", flat=True)) == {"Shelf"}
+    assert Location.objects.count() == 1
+
+
+def test_a_typed_name_replaces_the_suggested_location(client: Client, catalog: None) -> None:
+    # The location with the name of the box is preselected.
+    Location.objects.create(name="Box <1>")
+
+    send(client, 1, box__0__new_location="Shelf")
+
+    assert set(Copy.objects.values_list("location__name", flat=True)) == {"Shelf"}
+
+
+def test_a_box_without_a_destination_is_an_error(client: Client, catalog: None) -> None:
+    response = send(client, 1, box__0__new_location="")
+
+    assert response.status_code == 422
+    assert "Choose a location or type a new one" in response.content.decode()
+    assert stored() == (0, 0, 0)
+
+
+def test_another_file_is_previewed_and_not_imported(client: Client, catalog: None) -> None:
+    data = form_data(client.post(URL, {"file": upload(1)}))
+
+    response = client.post(URL, {"file": upload(2), **data})
+
+    assert response.status_code == 200
+    assert "different file" in response.content.decode()
+    assert response.context["sha256"] != data["sha256"]
+    assert stored() == (0, 0, 0)
 
 
 def test_the_page_rejects_a_post_without_a_csrf_token() -> None:
@@ -282,34 +558,39 @@ def test_the_page_rejects_a_post_without_a_csrf_token() -> None:
     assert response.status_code == 403
 
 
-def test_a_confirmation_sent_twice_imports_once(client: Client, catalog: None) -> None:
-    client.post("/imports/new/", {"file": upload(1)})
-    warning = client.post("/imports/new/", {"file": upload(1)})
-    data = {
-        "confirm": warning.context["sha256"],
-        "imports_before": str(warning.context["warning"].imports_before),
-    }
+def test_an_import_sent_twice_adds_once(client: Client, catalog: None) -> None:
+    data = form_data(client.post(URL, {"file": upload(1)}))
 
-    first = client.post("/imports/new/", {"file": upload(1), **data})
-    second = client.post("/imports/new/", {"file": upload(1), **data})
+    first = client.post(URL, {"file": upload(1), **data})
+    second = client.post(URL, {"file": upload(1), **data})
 
     assert (first.status_code, second.status_code) == (200, 422)
-    assert stored() == (4, 1, 2)
-    assert 'name="imports_before" value="2"' in second.content.decode()
+    assert "Nothing was added" in second.content.decode()
+    assert stored() == (2, 1, 1)
 
 
-def test_the_repeated_file_warning_says_what_was_already_added(
-    client: Client, catalog: None
-) -> None:
-    client.post("/imports/new/", {"file": upload(1)})
+def test_an_absurd_number_is_refused(client: Client, catalog: None) -> None:
+    response = send(client, 1, box__0__seen="9" * 5000)
 
-    body = client.post("/imports/new/", {"file": upload(1)}).content.decode()
-
-    assert "This file was already imported: 2 copies were added on" in body
-    assert "Nothing was imported yet" not in body
+    assert response.status_code == 422
+    assert stored() == (0, 0, 0)
 
 
-def test_an_absurd_import_number_is_ignored(client: Client, catalog: None) -> None:
-    response = client.post("/imports/new/", {"file": upload(1), "imports_before": "9" * 5000})
+def test_a_file_with_many_boxes_can_be_imported(client: Client, catalog: None) -> None:
+    lines = [(f"Box {number}", 1) for number in range(300)]
+    data = form_data(client.post(URL, {"file": boxes_file(*lines)}))
+
+    response = client.post(URL, {"file": boxes_file(*lines), **data})
 
     assert response.status_code == 200
+    assert Copy.objects.count() == 300
+
+
+def test_adding_all_of_an_unticked_box_is_an_error(client: Client, catalog: None) -> None:
+    send(client, 1)
+
+    response = send(client, 1, box__0__add="all")
+
+    assert response.status_code == 422
+    assert "Tick the box to add its copies" in response.content.decode()
+    assert stored() == (2, 1, 1)

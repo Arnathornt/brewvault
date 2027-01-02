@@ -22,7 +22,17 @@ def test_the_sample_csv_imports_into_the_sample_catalog(client: Client) -> None:
     content = SAMPLE_CSV.read_bytes()
     rows = list(csv.DictReader(content.decode().splitlines()))
 
-    response = client.post("/imports/new/", {"file": SimpleUploadedFile("sample.csv", content)})
+    preview = client.post("/imports/new/", {"file": SimpleUploadedFile("sample.csv", content)})
+    formset = preview.context["formset"]
+    data = {"sha256": preview.context["sha256"]}
+    for form in (formset.management_form, *formset):
+        for field in form:
+            value = field.value()
+            if not (value is None or value is False or value == ""):
+                data[field.html_name] = value
+    response = client.post(
+        "/imports/new/", {"file": SimpleUploadedFile("sample.csv", content), **data}
+    )
 
     assert response.status_code == 200
     assert Copy.objects.count() == sum(int(row["Quantity"]) for row in rows)

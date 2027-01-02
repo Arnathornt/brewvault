@@ -11,7 +11,7 @@ class Location(models.Model):
 
 
 class Import(models.Model):
-    """A CSV file that added copies (ADR 0011). Its hash can repeat after a confirmation."""
+    """A CSV file that added copies (ADR 0011). Its hash can repeat."""
 
     file_name = models.TextField()
     sha256 = models.CharField(max_length=64, db_index=True)
@@ -70,6 +70,8 @@ class Copy(models.Model):
     card = models.ForeignKey("catalog.Card", on_delete=models.PROTECT)
     location = models.ForeignKey(Location, on_delete=models.PROTECT)
     finish = models.TextField(choices=Finish.choices)
+    # The binder in the imported file (ADR 0025). It never changes. Empty for copies added by hand.
+    binder = models.TextField(default="", blank=True)
     language = models.TextField()
     condition = models.TextField()
     # Empty for copies added by hand.

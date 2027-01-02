@@ -9,6 +9,7 @@ from django.test import Client
 from catalog.services import CardData, load_cards
 from collection.models import Addition, Copy, Location, Movement, Removal
 from collection.services import (
+    BoxChoice,
     EditError,
     ImportRow,
     MoveError,
@@ -159,7 +160,11 @@ def test_not_in_the_price_snapshot(sold: list[int]) -> None:
 def test_not_counted_as_owned_by_an_import(sold: list[int]) -> None:
     row = ImportRow(2, "Made-up Griffin", GRIFFIN, "normal", "en", "near_mint", "Box", 1)
 
-    assert import_copies([row], file_name="x.csv", sha256="a" * 64).copies == 1
+    box = BoxChoice("Box", new_location="Box", seen=0)
+
+    result = import_copies([row], file_name="x.csv", sha256="a" * 64, boxes=[box])
+
+    assert result.copies == 1
 
 
 def test_cannot_be_moved_or_edited(sold: list[int]) -> None:
