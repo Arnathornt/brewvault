@@ -60,7 +60,7 @@
         {% for box in formset %}
         <tr>
           <td>{{ box.ticked }}{{ box.seen }}{{ box.seen.errors }}</td>
-          <th scope="row"><label for="{{ box.ticked.id_for_label }}">{{ box.preview.binder }}</label></th>
+          <th scope="row"><label for="{{ box.ticked.id_for_label }}" class="mb-0 text-ink">{{ box.preview.binder }}</label></th>
           <td>{{ box.preview.copies }}</td>
           <td>
             {% if box.preview.seen %}
