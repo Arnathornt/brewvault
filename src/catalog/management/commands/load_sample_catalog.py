@@ -5,6 +5,7 @@ from uuid import UUID
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
+from catalog.models import Tag
 from catalog.services import CardData, load_cards, load_tags
 from catalog.tags import TagData
 
@@ -195,7 +196,12 @@ class Command(BaseCommand):
         if not settings.DEBUG:
             raise CommandError("Made-up cards are for Local only: DEBUG is off.")
         result = load_cards(_sample_cards())
-        load_tags(_sample_tags())
+        tags = _sample_tags()
+        # Loading replaces every tag, so the made-up ones would remove the real ones.
+        if Tag.objects.exclude(pk__in=[tag.id for tag in tags]).exists():
+            self.stdout.write("The loaded oracle tags are kept: no made-up ones were added.")
+        else:
+            load_tags(tags)
         self.stdout.write(
             f"{result.new} new, {result.changed} changed. "
             "To import copies of them, upload tests/fixtures/sample-manabox.csv."

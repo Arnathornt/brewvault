@@ -388,3 +388,9 @@ def test_downloads_the_oracle_tags(tmp_path: Path, scryfall_server: Any) -> None
     first = scryfall_server.call_args_list[0].args[0]
     assert first.full_url == "https://api.scryfall.com/bulk-data/oracle-tags"
     assert first.get_header("User-agent").startswith("brewvault/")
+
+
+@pytest.mark.parametrize("field", ["label", "slug"])
+def test_fails_on_a_tag_whose_text_is_missing(tmp_path: Path, field: str) -> None:
+    with pytest.raises(ScryfallError, match="line 1"):
+        list(read_tags(tags_file(tmp_path, RAW_TAG | {field: None})))

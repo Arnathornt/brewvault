@@ -83,6 +83,8 @@ def read_tags(path: Path) -> Iterator[TagData]:
     """Yield the oracle tags of a gzipped JSON Lines file, one at a time."""
     for number, raw in _read_lines(path):
         try:
+            if not (isinstance(raw["label"], str) and isinstance(raw["slug"], str)):
+                raise TypeError("the label and the slug must be text")
             tag = TagData(
                 id=UUID(raw["id"]),
                 name=raw["label"],

@@ -11,11 +11,11 @@ from uuid import UUID
 
 import pytest
 from django.core.management import CommandError, call_command
-from django.test import Client
+from django.test import Client, override_settings
 
 from catalog.models import Card
 from catalog.scryfall import ScryfallError
-from catalog.services import CardData, TagLoadResult, load_cards, load_tags
+from catalog.services import CardData, TagLoadResult, find_tags, load_cards, load_tags
 from catalog.tags import TagData
 from collection.models import Copy, Location, Removal
 
@@ -222,3 +222,22 @@ def test_when_the_tags_fail_the_cards_are_loaded_and_the_old_tags_stay(
 
     assert Card.objects.filter(pk=UUID(int=50)).exists()
     assert offered(client) == ["draw", "removal", "spot removal"]
+
+
+@override_settings(DEBUG=True)
+def test_the_sample_catalog_does_not_replace_loaded_tags(client: Client) -> None:
+    call_command("load_sample_catalog")
+
+    assert offered(client) == ["draw", "removal", "spot removal"]
+
+
+@override_settings(DEBUG=True)
+def test_the_sample_catalog_loads_its_tags_twice_without_other_ones() -> None:
+    load_tags([])
+
+    call_command("load_sample_catalog")
+    call_command("load_sample_catalog")
+
+    assert [name for _, name in find_tags([UUID("00000000-0000-4000-a000-000000000002")])] == [
+        "spot removal"
+    ]

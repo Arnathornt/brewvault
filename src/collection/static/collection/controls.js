@@ -44,7 +44,7 @@ function setUpSelects(root) {
       if (event.newState !== "open") return;
       search.value = "";
       filter();
-      const first = panel.querySelector(".select-option input:checked") || (several && options[0]?.querySelector("input"));
+      const first = panel.querySelector(".select-option input:checked") || (several ? options[0]?.querySelector("input") : null);
       (search.hidden ? first : search)?.focus();
     });
 
