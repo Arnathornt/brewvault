@@ -12,18 +12,21 @@ more than 3,000 cards and is used once or twice a week.
 
 **brewvault is the source of truth. ManaBox is only the scanner.**
 
-ManaBox is the first import format, not the only one: CSV exports from other apps must be possible later.
+ManaBox is the first import format, not the only one: CSV exports from other apps must be possible later
+([#26](https://github.com/Arnathornt/BrewVault/issues/26)).
 
 - Import only adds copies. It never removes or changes them. The user chooses which binders of a file to
   import. A binder imported before gets only its new copies, unless the user asks for all of them. A binder never
   imported gets a warning when at least half of its copies are already owned. Every copy remembers its origin and
   its binder ([ADR 0025](../adr/0025-binder-on-each-copy.md)).
-- Purchase price, misprint and altered are not stored; the import says how many copies had them.
+- Purchase price, misprint and altered are not stored; the import says how many copies had them
+  ([#31](https://github.com/Arnathornt/BrewVault/issues/31)).
 - Unlimited locations. Moving means: filter, select several copies, choose the destination.
 - Filters behave like [Scryfall's advanced search](https://scryfall.com/advanced) where both have the filter.
   Colours match *exactly* (default), *including* or *at most* the ticked ones; colourless means no colour.
   Known difference: Scryfall matches each face of a two-faced card on its own, and brewvault merges the
-  colours of both faces. Matching it needs colours stored per face.
+  colours of both faces. Matching it needs colours stored per face
+  ([#29](https://github.com/Arnathornt/BrewVault/issues/29)).
 - Every movement is recorded. One can be undone only while it is the last movement of all its copies. An undo
   is a movement too, so undoing it is a redo.
 - Current price for every card. A manual command stores today's snapshot for owned cards; gaps are accepted.
@@ -49,7 +52,6 @@ app warns and asks what to do.
 | F2 Production | Develop and Production environments, real import, daily ingestion, price charts, alerts |
 | F3a Decks / F3b Consistency | Theoretical and active decks / Monte Carlo simulation |
 | F4 Lab / F5 Scale | Batches of Forge games / Kubernetes jobs |
-| Optional | Import from other apps, own card scanner, LLM assistant, Scryfall search syntax |
 
 ### F1a Frontend
 
@@ -70,9 +72,6 @@ Designed with the owner on 2026-12-26:
   although its button then keeps the old text until the page is sent. `collection/static/collection/controls.js`
   updates it and adds focus, closing and a search box for long lists. It is one
   widget (`collection/widgets.py`): go back to `<select>` once browsers can style it.
-
-**Card images** will be shown in a later phase, not chosen yet. The design slice does not include them: the
-catalog does not store their addresses.
 
 Each phase must be useful on its own, except that real use starts in F2
 ([ADR 0014](../adr/0014-local-develop-production.md)). F1a is done when, with made-up data in Local, cards are
@@ -146,20 +145,11 @@ box:
 - Known limits: a card moved between binders in ManaBox, or a renamed binder, looks new. Corrections must be made
   in both apps, or the card is added again.
 
-## Other import formats (not scheduled)
+## Future ideas (not scheduled)
 
-In a later phase the user selects the format when importing. Before that, we research the export formats of
-current apps. No other app has been chosen or its format studied. What we keep in mind until then:
-
-- Each format has its own reader, which turns a file into the same rows (`ImportRow`). The import rules work on
-  those rows, so they stay the same once every row has a Scryfall ID. `collection/manabox.py` is the only reader
-  today.
-- ManaBox gives a Scryfall ID per row. A format without it needs another way to find the card, and a way to
-  handle rows that match no card or several. Where that happens is not designed, and may change the import rules
-  and page.
-- Finish, condition, language and location may be named differently or be missing. Every reader must translate
-  to the values already stored, which today are ManaBox's: the overlap warning compares them exactly.
-- An import does not record which format it came from. Adding that comes with the second format.
+Ideas and small defects that are not part of any phase are GitHub issues with the
+[`future` label](https://github.com/Arnathornt/BrewVault/issues?q=is%3Aissue+label%3Afuture). They are reconsidered when the planned
+phases are finished. Record new ones there, not here.
 
 ## External data
 
