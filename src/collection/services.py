@@ -2,7 +2,7 @@
 
 from collections import Counter
 from collections.abc import Iterable, Mapping
-from dataclasses import asdict, dataclass, fields
+from dataclasses import asdict, dataclass, fields, replace
 from datetime import date, datetime, timedelta
 from typing import Any
 from uuid import UUID
@@ -859,7 +859,18 @@ def _new_rows(binder: str, rows: list[ImportRow]) -> list[ImportRow]:
     not start from `_owned` (ADR 0025). A row that is partly imported keeps the rest of its
     quantity, and a row that is fully imported is left out.
     """
-    raise NotImplementedError
+    imported: Counter[tuple[UUID, str, str, str]] = Counter(
+        Copy.objects.filter(binder=binder).values_list("card", "finish", "language", "condition")
+    )
+    new = []
+    for row in rows:
+        kind = (row.scryfall_id, row.finish, row.language, row.condition)
+        skipped = min(imported[kind], row.quantity)
+        # Used up, so that a second row of the same kind does not count these copies again.
+        imported[kind] -= skipped
+        if row.quantity > skipped:
+            new.append(replace(row, quantity=row.quantity - skipped))
+    return new
 
 
 def _count_owned(rows: list[ImportRow]) -> int:
