@@ -15,6 +15,7 @@ from uuid import UUID
 
 from django.db.models import Q
 
+from catalog.services import cards_with_tag
 from collection.models import Finish
 
 # The column of `Card` with the price of each finish (ADR 0010). A finish that is not listed
@@ -82,6 +83,11 @@ class RulesTextHas:
 
 
 @dataclass(frozen=True)
+class HasTags:
+    tag_ids: tuple[UUID, ...]  # oracle tags; the card has all of them
+
+
+@dataclass(frozen=True)
 class RarityIn:
     rarities: tuple[str, ...]
 
@@ -111,6 +117,7 @@ Condition = (
     | PriceBetween
     | TypeHasWords
     | RulesTextHas
+    | HasTags
     | RarityIn
     | SetIs
     | ManaValueBetween
@@ -177,6 +184,11 @@ def to_q(condition: Condition) -> Q:
                 q &= Q(card__rules_text__icontains=part) | Q(
                     card__rules_text__icontains=part.replace("-", "\u2212")
                 )
+            return q
+        case HasTags(tag_ids):
+            q = Q()
+            for tag_id in tag_ids:
+                q &= Q(card__oracle_id__in=cards_with_tag(tag_id))
             return q
         case _:
             assert_never(condition)

@@ -38,6 +38,9 @@ ManaBox is the first import format, not the only one: CSV exports from other app
 
 ### Decks (F3)
 
+At the start of F3, before the first deck table, decide whether to split `OracleCard` out of `Card`
+([ADR 0027](../adr/0027-oracle-tags-keyed-by-oracle-id.md)).
+
 A theoretical deck moves nothing. Activating it decides card by card: *owned* (the copy moves), *bought* (a
 new copy) or *proxy*. "All real" and "with proxies" are shortcuts. If a copy is in another active deck, the
 app warns and asks what to do.
@@ -110,6 +113,14 @@ legal in Commander.
 - Known limits: on a two-faced card the words may be on different faces, and a search can match the card's own name
   in its text. Scryfall's `~` shortcut is not supported.
 
+**Oracle tags** (designed with the owner on 2027-01-02):
+
+- The filter lists the tags of the owned cards; typing narrows the list. With several, a card must have all of them.
+- A tag includes the tags below it ([ADR 0028](../adr/0028-resolve-the-tag-hierarchy-on-load.md)). Trivia tags are
+  hidden.
+- The card page shows the tags given to the card itself, each linking to the copy list filtered by it.
+- No tags of the user's own, and no way to exclude a tag.
+
 **Add copies by hand** (designed with the owner on 2026-12-27), for a few single cards up to a whole booster
 box:
 
@@ -157,6 +168,7 @@ phases are finished, or earlier if the review signal of an ADR fires. Record new
 - Bulk files are published daily and have no rate limit. The API allows 2 requests/s for card search and
   10 requests/s otherwise. `User-Agent` and `Accept` headers are required.
 - *Default Cards* (every card in English or its only language) is enough.
+- *Oracle Tags* has the community's tags of what cards do, by `oracle_id`, with direct links only.
 - Bulk prices are stale after 24 hours and there is no past history.
 - Do not put Scryfall data behind a paywall or merely repackage it. Do not crop or distort card images.
 

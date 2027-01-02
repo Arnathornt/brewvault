@@ -58,7 +58,7 @@ make check            # lint, types, module boundaries and tests
 
 Both use port 8000, so run one at a time. The data of this Local environment is not kept
 ([ADR 0014](docs/adr/0014-local-develop-production.md)). For real cards and prices instead of the made-up
-ones, run `make refresh-catalog` (about 56 MB from Scryfall).
+ones, run `make refresh-catalog` (about 62 MB from Scryfall).
 
 To keep a price history, run `make snapshot`. It stores today's prices of the cards you own, and running it
 again the same day replaces them. It refuses if the catalog was loaded more than 24 hours before, so load it

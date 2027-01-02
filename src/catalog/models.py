@@ -49,6 +49,36 @@ class Card(models.Model):
         return f"{self.name} ({self.set_code} {self.collector_number})"
 
 
+class Tag(models.Model):
+    """An oracle tag: what a card does, as Scryfall's community describes it (ADR 0027)."""
+
+    # Scryfall's ID. Names can change.
+    id = models.UUIDField(primary_key=True)
+    name = models.TextField()
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class CardTag(models.Model):
+    """A tag of a card by rules. Replaced as a whole on every tag load (ADR 0028)."""
+
+    tag = models.ForeignKey(Tag, on_delete=models.CASCADE, db_index=False)
+    # Not a foreign key: every printing of the card has the same one in `Card` (ADR 0027).
+    oracle_id = models.UUIDField(db_index=True)
+    # False when the card has the tag only through a tag below it.
+    direct = models.BooleanField()
+
+    class Meta:
+        constraints = [
+            # Its index also serves the searches by tag.
+            models.UniqueConstraint(fields=["tag", "oracle_id"], name="card_tag_once"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.tag_id} {self.oracle_id}"
+
+
 class CatalogLoad(models.Model):
     """One load of cards and prices that finished (ADR 0018)."""
 

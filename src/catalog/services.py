@@ -4,13 +4,15 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field, fields
 from datetime import datetime
 from decimal import Decimal
+from typing import Any
 from uuid import UUID
 
 from django.db import connection, transaction
-from django.db.models import Max, Q, QuerySet
+from django.db.models import Exists, Max, OuterRef, Q, QuerySet
 from django.db.models.functions import Collate
 
-from catalog.models import Card, CatalogLoad
+from catalog.models import Card, CardTag, CatalogLoad, Tag
+from catalog.tags import TagData, resolve
 
 
 @dataclass(frozen=True)
@@ -56,6 +58,12 @@ class LoadResult:
     new: int
     changed: int  # includes cards that returned after being missing
     missing: int  # stored cards that were not in this load; they are kept
+
+
+@dataclass(frozen=True)
+class TagLoadResult:
+    tags: int
+    links: int  # with the ones inherited from the tags below
 
 
 _COLUMNS = [column.name for column in fields(CardData)]
@@ -106,6 +114,51 @@ def load_cards(cards: Iterable[CardData]) -> LoadResult:
         cursor.execute("DROP TABLE staging_card")
         CatalogLoad.objects.create()
     return LoadResult(new=new, changed=changed, missing=missing)
+
+
+def load_tags(tags: Iterable[TagData]) -> TagLoadResult:
+    """Replace every tag and its links with these, all or nothing.
+
+    The hierarchy is resolved here, so that a search only looks links up (ADR 0028).
+    """
+    resolved = resolve(tags)
+    links = 0
+    with transaction.atomic(), connection.cursor() as cursor:
+        # DELETE and not TRUNCATE: pages read the old tags until the new ones are committed.
+        cursor.execute("DELETE FROM catalog_cardtag")
+        cursor.execute("DELETE FROM catalog_tag")
+        with cursor.copy("COPY catalog_tag (id, name) FROM STDIN") as copy:
+            for tag in resolved:
+                copy.write_row((tag.id, tag.name))
+        with cursor.copy("COPY catalog_cardtag (tag_id, oracle_id, direct) FROM STDIN") as copy:
+            for tag in resolved:
+                for direct, oracle_ids in ((True, tag.direct), (False, tag.inherited)):
+                    for oracle_id in oracle_ids:
+                        copy.write_row((tag.id, oracle_id, direct))
+                    links += len(oracle_ids)
+    return TagLoadResult(tags=len(resolved), links=links)
+
+
+def cards_with_tag(tag_id: UUID) -> QuerySet[CardTag, Any]:
+    """The `oracle_id`s of the cards with this tag, as a subquery to filter with."""
+    return CardTag.objects.filter(tag_id=tag_id).values("oracle_id")
+
+
+def tags_of_cards(oracle_ids: QuerySet[Any, Any]) -> list[tuple[UUID, str]]:
+    """The tags that any of these cards has, ordered by name. `oracle_ids` is a subquery."""
+    links = CardTag.objects.filter(tag=OuterRef("pk"), oracle_id__in=oracle_ids)
+    return list(Tag.objects.filter(Exists(links)).order_by("name", "pk").values_list("pk", "name"))
+
+
+def find_tags(ids: Iterable[UUID]) -> list[tuple[UUID, str]]:
+    """The tags with these IDs that exist."""
+    return list(Tag.objects.filter(pk__in=set(ids)).values_list("pk", "name"))
+
+
+def direct_tags(oracle_id: UUID) -> list[tuple[UUID, str]]:
+    """The tags given to this card itself, ordered by name."""
+    links = CardTag.objects.filter(oracle_id=oracle_id, direct=True)
+    return list(links.order_by("tag__name", "tag_id").values_list("tag_id", "tag__name"))
 
 
 def last_load_at() -> datetime | None:

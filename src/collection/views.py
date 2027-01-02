@@ -11,7 +11,12 @@ from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
-from catalog.services import find_card, printings, search_cards
+from catalog.services import (
+    direct_tags,
+    find_card,
+    printings,
+    search_cards,
+)
 from collection.filters import CardIs, CopyIn
 from collection.forms import (
     AddForm,
@@ -178,7 +183,12 @@ def card_detail(request: HttpRequest, card_id: UUID) -> HttpResponse:
     if card is None:
         raise Http404("There is no such card")
     page = Paginator(price_history(card_id), _ROWS_PER_PAGE).get_page(request.GET.get("page"))
-    context = {"card": card, "copies": list_copies([CardIs(card_id)]), "page": page}
+    context = {
+        "card": card,
+        "tags": direct_tags(card.oracle_id),
+        "copies": list_copies([CardIs(card_id)]),
+        "page": page,
+    }
     return render(request, "collection/card_detail.html", context)
 
 

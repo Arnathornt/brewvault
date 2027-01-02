@@ -48,7 +48,7 @@ sample:  ## made-up cards, to import tests/fixtures/sample-manabox.csv
 migrate:
 	uv run python manage.py migrate
 
-refresh-catalog:  ## downloads about 56 MB from Scryfall
+refresh-catalog:  ## downloads about 62 MB from Scryfall
 	uv run python manage.py refresh_catalog
 
 snapshot:  ## stores today's prices of the owned cards; load the catalog first
