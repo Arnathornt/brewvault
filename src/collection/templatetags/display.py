@@ -4,7 +4,7 @@ import re
 from decimal import Decimal
 
 from django import template
-from django.utils.html import format_html
+from django.utils.html import escape, format_html
 from django.utils.safestring import SafeString, mark_safe
 
 register = template.Library()
@@ -16,6 +16,7 @@ _COLOUR_NAMES = {"W": "White", "U": "Blue", "B": "Black", "R": "Red", "G": "Gree
 _SYMBOL_NAMES = _COLOUR_NAMES | {"C": "Colourless", "P": "Phyrexian", "S": "Snow", "T": "Tap"}
 # A symbol such as {2} or {W/U}, or the mark between two faces.
 _PART = re.compile(r"\{([A-Z0-9/]+)\}|(//)")
+_IN_TEXT = re.compile(r"\{([A-Z0-9/]+)\}")
 
 
 @register.filter
@@ -40,6 +41,17 @@ def mana(cost: str) -> SafeString:
     parts = [
         format_html(" {} ", faces) if faces else _symbol(code)
         for code, faces in _PART.findall(cost)
+    ]
+    return mark_safe("".join(parts))
+
+
+@register.filter
+def rules(text: str) -> SafeString:
+    """A rules text, with its symbols drawn."""
+    # Splitting on a group gives text and symbol codes in turns.
+    parts = [
+        _symbol(part) if index % 2 else escape(part)
+        for index, part in enumerate(_IN_TEXT.split(text))
     ]
     return mark_safe("".join(parts))
 

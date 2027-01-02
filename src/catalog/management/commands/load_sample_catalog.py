@@ -112,6 +112,17 @@ _FINISHES = {
 }
 
 
+# By position in `_CARDS`. The rest have no rules text.
+_TEXTS = {
+    1: "Vigilance (Attacking doesn't cause this creature to tap.)",
+    2: "When Sample Tidecaller enters, draw a card.",
+    5: "Reach (This creature can block creatures with flying.)\nTrample",
+    6: "Sample Bolt deals 3 damage to any target.",
+    8: "{T}: Add {G} or {W}.",
+    12: "Flying\n{2}{B}{R}, {T}: Each player discards a card.",
+}
+
+
 def _sample_cards() -> list[CardData]:
     cards = []
     for index, card in enumerate(_CARDS, start=1):
@@ -141,6 +152,7 @@ def _sample_cards() -> list[CardData]:
                 mana_cost=mana_cost,
                 color_identity=sorted(identity),
                 finishes=_FINISHES.get(index, ["normal", "foil"]),
+                oracle_text=_TEXTS.get(index, ""),
             )
         )
     return cards

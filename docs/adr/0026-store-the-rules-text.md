@@ -25,7 +25,8 @@ No index yet.
 ## Consequences
 - Positive: the text is cleaned once, when a card is written.
 - Negative: more stored text. Cards loaded before have neither until the catalog is loaded again
-  (`make refresh-catalog`).
+  (`make refresh-catalog`). Django's system checks now ask the database for its version, so the migrations step
+  of `make check`, which has no database, skips them; an integration test runs them.
 
 ## What we learn
 Derived data: calculating it on read or on write, and generated columns.

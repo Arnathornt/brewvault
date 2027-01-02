@@ -1,3 +1,4 @@
+import re
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any, cast
 
@@ -17,6 +18,7 @@ from collection.filters import (
     NameContains,
     PriceBetween,
     RarityIn,
+    RulesTextHas,
     SetIs,
     TypeHasWords,
 )
@@ -56,6 +58,10 @@ _COLOR_MODES = [
 ]
 # They separate the parts of a type line and are not words of it.
 _TYPE_SEPARATORS = {"—", "-", "//"}
+# A phone or a word processor may type these instead of the ones in the rules texts.
+_STRAIGHT_QUOTES = str.maketrans({"“": '"', "”": '"', "’": "'"})
+# A phrase between quotes, or a word. A quote that is not closed belongs to neither.
+_SEARCH_PART = re.compile(r'"([^"]*)"|([^\s"]+)')
 _COLOR_MODE_NOTES = {
     ColorMode.EXACT.value: "No other colour",
     ColorMode.INCLUDING.value: "These and maybe more",
@@ -178,6 +184,11 @@ class _BaseBoxFormSet(_BoxFormSetBase):
 BoxFormSet = cast(
     type[_BaseBoxFormSet], forms.formset_factory(BoxForm, formset=_BaseBoxFormSet, extra=0)
 )
+
+
+def _search_parts(typed: str) -> tuple[str, ...]:
+    found = _SEARCH_PART.findall(typed.translate(_STRAIGHT_QUOTES))
+    return tuple(part for phrase, word in found if (part := phrase or word))
 
 
 def _set_choices(form: forms.Form, field: str, empty: str, choices: list[tuple[Any, str]]) -> None:
@@ -373,6 +384,12 @@ class FilterForm(forms.Form):
         widget=forms.CheckboxSelectMultiple,
     )
     type = forms.CharField(label="Type and subtype", required=False, max_length=200)
+    text = forms.CharField(
+        label="Rules text",
+        required=False,
+        max_length=200,
+        help_text='Put a phrase in "quotes".',
+    )
     rarity = forms.MultipleChoiceField(
         required=False,
         choices=[(rarity, rarity.capitalize()) for rarity in _RARITIES],
@@ -435,6 +452,9 @@ class FilterForm(forms.Form):
         words = tuple(word for word in data["type"].split() if word not in _TYPE_SEPARATORS)
         if words:
             conditions.append(TypeHasWords(words))
+        parts = _search_parts(data["text"])
+        if parts:
+            conditions.append(RulesTextHas(parts))
         if data["rarity"]:
             conditions.append(RarityIn(tuple(data["rarity"])))
         if data["set"]:

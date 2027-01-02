@@ -77,6 +77,11 @@ class TypeHasWords:
 
 
 @dataclass(frozen=True)
+class RulesTextHas:
+    parts: tuple[str, ...]  # words or phrases, each somewhere in the rules text, ignoring case
+
+
+@dataclass(frozen=True)
 class RarityIn:
     rarities: tuple[str, ...]
 
@@ -105,6 +110,7 @@ Condition = (
     | CommanderColors
     | PriceBetween
     | TypeHasWords
+    | RulesTextHas
     | RarityIn
     | SetIs
     | ManaValueBetween
@@ -163,6 +169,11 @@ def to_q(condition: Condition) -> Q:
             q = Q()
             for word in words:
                 q &= Q(card__type_line__iregex=rf"\y{re.escape(word)}\y")
+            return q
+        case RulesTextHas(parts):
+            q = Q()
+            for part in parts:
+                q &= Q(card__rules_text__icontains=part)
             return q
         case _:
             assert_never(condition)
