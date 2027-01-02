@@ -592,3 +592,20 @@ def test_the_page_filters_by_rules_text(
 
 def test_empty_quotes_do_not_filter(client: Client, texts: None) -> None:
     assert len(get(client, text='""')[2]) == 8
+
+
+def test_a_typed_hyphen_finds_the_minus_sign_of_a_loyalty_cost(client: Client) -> None:
+    # Scryfall writes loyalty costs with a minus sign (U+2212), and "-2/-2" with a hyphen.
+    load_cards([worded(1, "Walker", "−3: Draw."), worded(2, "Shrink", "Gets -3/-3.")])
+    add(1)
+    add(2)
+
+    assert get(client, text="-3:")[2] == {"Walker"}
+    assert get(client, text="-3/-3")[2] == {"Shrink"}
+
+
+@pytest.mark.parametrize(("typed", "listed"), [('" "', 8), ('"draw a card "', 1)])
+def test_the_spaces_at_the_ends_of_a_phrase_do_not_count(
+    client: Client, texts: None, typed: str, listed: int
+) -> None:
+    assert len(get(client, text=typed)[2]) == listed

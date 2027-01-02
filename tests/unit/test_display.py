@@ -53,3 +53,10 @@ def test_a_rules_text_is_escaped_and_keeps_what_is_not_a_symbol() -> None:
     assert "<script>" not in drawn
     assert "<b>" not in drawn
     assert "&lt;script&gt; {&quot;&gt;&lt;b&gt;} // <img" in drawn
+
+
+def test_the_energy_and_untap_symbols_have_names() -> None:
+    drawn = rules("{Q}: You get {E}.")
+
+    assert 'alt="Untap"' in drawn
+    assert 'alt="Energy"' in drawn
