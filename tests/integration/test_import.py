@@ -574,3 +574,23 @@ def test_an_absurd_number_is_refused(client: Client, catalog: None) -> None:
 
     assert response.status_code == 422
     assert stored() == (0, 0, 0)
+
+
+def test_a_file_with_many_boxes_can_be_imported(client: Client, catalog: None) -> None:
+    lines = [(f"Box {number}", 1) for number in range(300)]
+    data = form_data(client.post(URL, {"file": boxes_file(*lines)}))
+
+    response = client.post(URL, {"file": boxes_file(*lines), **data})
+
+    assert response.status_code == 200
+    assert Copy.objects.count() == 300
+
+
+def test_adding_all_of_an_unticked_box_is_an_error(client: Client, catalog: None) -> None:
+    send(client, 1)
+
+    response = send(client, 1, box__0__add="all")
+
+    assert response.status_code == 422
+    assert "Tick the box to add its copies" in response.content.decode()
+    assert stored() == (2, 1, 1)
