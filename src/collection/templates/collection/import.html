@@ -44,6 +44,7 @@
   {% if formset %}
   <input type="hidden" name="sha256" value="{{ sha256 }}">
   {{ formset.management_form }}
+  <h2 tabindex="-1" data-focus>Boxes in the file</h2>
   <div class="table-box">
     <table>
       <caption>Boxes in the file</caption>
@@ -59,7 +60,7 @@
       <tbody>
         {% for box in formset %}
         <tr>
-          <td>{{ box.ticked }}{{ box.seen }}{{ box.seen.errors }}</td>
+          <td>{{ box.ticked }}{{ box.ticked.errors }}{{ box.seen }}{{ box.seen.errors }}</td>
           <th scope="row"><label for="{{ box.ticked.id_for_label }}" class="mb-0 text-ink">{{ box.preview.binder }}</label></th>
           <td>{{ box.preview.copies }}</td>
           <td>

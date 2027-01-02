@@ -109,6 +109,9 @@ class BoxForm(forms.Form):
 
     def clean(self) -> dict[str, Any]:
         data = super().clean() or {}
+        # Otherwise the box would be left out without a word.
+        if data.get("add") == "all" and not data.get("ticked"):
+            self.add_error("ticked", "Tick the box to add its copies.")
         typed = data.get("new_location", "")
         # The suggested name is still in its field when a location is chosen instead.
         if data.get("location") and typed == self.preview.binder:

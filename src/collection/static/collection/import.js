@@ -34,11 +34,11 @@ main.addEventListener("submit", async (event) => {
   main.querySelector("[data-focus]")?.focus();
 });
 
-// Choosing a location takes away the suggested name, so that only one destination shows.
+// Choosing a location empties the name field, so that only one destination shows.
 main.addEventListener("change", (event) => {
   if (!event.target.matches('input[type="radio"][name$="-location"]') || !event.target.value) return;
   const name = main.querySelector(`input[name="${event.target.name.replace(/location$/, "new_location")}"]`);
-  if (name.value === name.defaultValue) name.value = "";
+  name.value = "";
 });
 
 document.querySelector("form[data-import] noscript")?.remove();

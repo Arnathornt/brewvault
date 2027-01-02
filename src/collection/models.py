@@ -11,7 +11,7 @@ class Location(models.Model):
 
 
 class Import(models.Model):
-    """A CSV file that added copies (ADR 0011). Its hash can repeat after a confirmation."""
+    """A CSV file that added copies (ADR 0011). Its hash can repeat."""
 
     file_name = models.TextField()
     sha256 = models.CharField(max_length=64, db_index=True)
