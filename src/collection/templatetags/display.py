@@ -13,7 +13,14 @@ _NO_PRICE = "—"
 # Mana symbols are linked from Scryfall, not copied: they belong to Wizards of the Coast.
 SYMBOL_URL = "https://svgs.scryfall.io/card-symbols/{}.svg"
 _COLOUR_NAMES = {"W": "White", "U": "Blue", "B": "Black", "R": "Red", "G": "Green"}
-_SYMBOL_NAMES = _COLOUR_NAMES | {"C": "Colourless", "P": "Phyrexian", "S": "Snow", "T": "Tap"}
+_SYMBOL_NAMES = _COLOUR_NAMES | {
+    "C": "Colourless",
+    "P": "Phyrexian",
+    "S": "Snow",
+    "T": "Tap",
+    "Q": "Untap",
+    "E": "Energy",
+}
 # A symbol such as {2} or {W/U}, or the mark between two faces.
 _PART = re.compile(r"\{([A-Z0-9/]+)\}|(//)")
 _IN_TEXT = re.compile(r"\{([A-Z0-9/]+)\}")

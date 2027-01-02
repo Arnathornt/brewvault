@@ -188,7 +188,7 @@ BoxFormSet = cast(
 
 def _search_parts(typed: str) -> tuple[str, ...]:
     found = _SEARCH_PART.findall(typed.translate(_STRAIGHT_QUOTES))
-    return tuple(part for phrase, word in found if (part := phrase or word))
+    return tuple(part for phrase, word in found if (part := (phrase or word).strip()))
 
 
 def _set_choices(form: forms.Form, field: str, empty: str, choices: list[tuple[Any, str]]) -> None:

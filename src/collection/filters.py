@@ -173,7 +173,10 @@ def to_q(condition: Condition) -> Q:
         case RulesTextHas(parts):
             q = Q()
             for part in parts:
-                q &= Q(card__rules_text__icontains=part)
+                # Scryfall writes loyalty costs with a minus sign (U+2212), which is hard to type.
+                q &= Q(card__rules_text__icontains=part) | Q(
+                    card__rules_text__icontains=part.replace("-", "\u2212")
+                )
             return q
         case _:
             assert_never(condition)
