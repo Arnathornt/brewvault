@@ -14,8 +14,10 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 from uuid import UUID
 
 from catalog.services import CardData
+from catalog.tags import TagData
 
-_BULK_URL = "https://api.scryfall.com/bulk-data/default-cards"
+_CARDS_URL = "https://api.scryfall.com/bulk-data/default-cards"
+_TAGS_URL = "https://api.scryfall.com/bulk-data/oracle-tags"
 _TIMEOUT_SECONDS = 60
 # Their names for the finishes, and ours. Others are left out.
 _FINISHES = {"nonfoil": "normal", "foil": "foil", "etched": "etched"}
@@ -46,8 +48,16 @@ urlopen = build_opener(_HttpsRedirectsOnly).open
 
 
 def download_default_cards(destination: Path) -> None:
+    _download(_CARDS_URL, destination)
+
+
+def download_oracle_tags(destination: Path) -> None:
+    _download(_TAGS_URL, destination)
+
+
+def _download(bulk_url: str, destination: Path) -> None:
     try:
-        with _open(_BULK_URL, "application/json") as response:
+        with _open(bulk_url, "application/json") as response:
             uri = str(json.load(response)["jsonl_download_uri"])
         # urlopen also reads file:// addresses.
         if not uri.startswith("https://"):
@@ -60,17 +70,42 @@ def download_default_cards(destination: Path) -> None:
 
 def read_cards(path: Path) -> Iterator[CardData]:
     """Yield the paper cards of a gzipped JSON Lines file, one at a time."""
+    for number, raw in _read_lines(path):
+        try:
+            card = _to_card(raw) if "paper" in raw["games"] else None
+        except (KeyError, IndexError, TypeError, ValueError, ArithmeticError) as error:
+            raise ScryfallError(f"Invalid card on line {number}: {error!r}") from error
+        if card:
+            yield card
+
+
+def read_tags(path: Path) -> Iterator[TagData]:
+    """Yield the oracle tags of a gzipped JSON Lines file, one at a time."""
+    for number, raw in _read_lines(path):
+        try:
+            tag = TagData(
+                id=UUID(raw["id"]),
+                name=raw["label"],
+                slug=raw["slug"],
+                parent_ids=tuple(UUID(parent) for parent in raw["parent_ids"] or []),
+                oracle_ids=tuple(UUID(tagging["oracle_id"]) for tagging in raw["taggings"]),
+            )
+        except (KeyError, TypeError, ValueError, AttributeError) as error:
+            raise ScryfallError(f"Invalid tag on line {number}: {error!r}") from error
+        yield tag
+
+
+def _read_lines(path: Path) -> Iterator[tuple[int, Any]]:
+    """The JSON value of each line of a gzipped file, with its line number."""
     try:
         with gzip.open(path, "rt", encoding="utf-8") as lines:
             number = 0
             for number, line in enumerate(lines, start=1):
                 try:
-                    raw = json.loads(line, parse_float=Decimal)
-                    card = _to_card(raw) if "paper" in raw["games"] else None
-                except (KeyError, IndexError, TypeError, ValueError, ArithmeticError) as error:
-                    raise ScryfallError(f"Invalid card on line {number}: {error!r}") from error
-                if card:
-                    yield card
+                    value = json.loads(line, parse_float=Decimal)
+                except ValueError as error:
+                    raise ScryfallError(f"Invalid JSON on line {number}: {error!r}") from error
+                yield number, value
             # An empty file reads without error and would pass for a refresh that changed nothing.
             if number == 0:
                 raise ScryfallError("The bulk file is empty")

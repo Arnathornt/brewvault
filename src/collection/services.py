@@ -31,6 +31,7 @@ from catalog.services import (
     find_card,
     last_load_at,
     missing_cards,
+    tags_of_cards,
 )
 from collection.filters import PRICE_COLUMNS, Condition, to_q
 from collection.models import (
@@ -760,6 +761,11 @@ def owned_sets() -> list[tuple[str, str]]:
     # One name per code: a card that is missing from the catalog can keep an old name (ADR 0016).
     sets = _owned().values_list("card__set_code").annotate(name=Max("card__set_name"))
     return list(sets.order_by("name", "card__set_code"))
+
+
+def owned_tags() -> list[tuple[UUID, str]]:
+    """The oracle tags of at least one owned copy, ordered by name."""
+    return tags_of_cards(_owned().values("card__oracle_id"))
 
 
 def all_locations() -> list[tuple[int, str]]:

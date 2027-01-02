@@ -56,5 +56,5 @@ layers = ["config", "collection", "catalog"]
 name = "Only the public interface of catalog is used from outside (ADR 0001)"
 type = "protected"
 # The card filter joins Card through the foreign key of Copy (ADR 0001), so it imports no model.
-protected_modules = ["catalog.models", "catalog.scryfall"]
+protected_modules = ["catalog.models", "catalog.scryfall", "catalog.tags"]
 allowed_importers = ["catalog"]

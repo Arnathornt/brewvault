@@ -1,6 +1,7 @@
 import re
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any, cast
+from uuid import UUID
 
 from django import forms
 from django.core.files.uploadedfile import UploadedFile
@@ -8,11 +9,13 @@ from django.utils.datastructures import MultiValueDict
 from django.utils.html import format_html
 from django.utils.safestring import SafeString
 
+from catalog.services import find_tags
 from collection.filters import (
     ColorMode,
     ColorsMatch,
     CommanderColors,
     Condition,
+    HasTags,
     LocationIs,
     ManaValueBetween,
     NameContains,
@@ -30,9 +33,15 @@ from collection.services import (
     BoxPreview,
     all_locations,
     owned_sets,
+    owned_tags,
 )
 from collection.templatetags.display import SYMBOL_URL, label
-from collection.widgets import PopoverChoiceField, PopoverSelect
+from collection.widgets import (
+    PopoverChoiceField,
+    PopoverMultipleChoiceField,
+    PopoverSelect,
+    TagCheckboxes,
+)
 
 _COLORLESS = "C"
 
@@ -353,6 +362,27 @@ class RemoveForm(CopiesForm):
         super().__init__(*args, **kwargs)
 
 
+def _tag_choices(data: Any) -> list[tuple[str, str]]:
+    """The tags of owned cards, and any other existing one that the address asks for.
+
+    So a link from the page of a card that is not owned finds nothing, and is not an error.
+    """
+    choices = {str(tag_id): name for tag_id, name in owned_tags()}
+    typed = data.getlist("tag") if isinstance(data, MultiValueDict) else []
+    asked = [tag_id for value in typed if value not in choices and (tag_id := _uuid(value))]
+    if asked:
+        choices |= {str(tag_id): name for tag_id, name in find_tags(asked)}
+        return sorted(choices.items(), key=lambda choice: choice[1])
+    return list(choices.items())
+
+
+def _uuid(value: str) -> UUID | None:
+    try:
+        return UUID(value)
+    except ValueError:
+        return None
+
+
 def _positive(value: str) -> int | None:
     # The length is checked first: the IDs are bigint, and int() refuses very long numbers.
     if value.isascii() and value.isdigit() and len(value) <= 18:
@@ -390,6 +420,7 @@ class FilterForm(forms.Form):
         max_length=200,
         help_text='Put a phrase in "quotes".',
     )
+    tag = PopoverMultipleChoiceField(label="Oracle tags", required=False, widget=TagCheckboxes)
     rarity = forms.MultipleChoiceField(
         required=False,
         choices=[(rarity, rarity.capitalize()) for rarity in _RARITIES],
@@ -417,6 +448,9 @@ class FilterForm(forms.Form):
         sets = owned_sets()
         _set_choices(self, "set", "Any set", sets)
         _set_choices(self, "location", "Any location", all_locations())
+        tag_field = self.fields["tag"]
+        assert isinstance(tag_field, forms.MultipleChoiceField)
+        tag_field.choices = _tag_choices(self.data)
         _notes(self, "color_mode", _COLOR_MODE_NOTES)
         _notes(self, "set", {code: code.upper() for code, _ in sets})
 
@@ -455,6 +489,8 @@ class FilterForm(forms.Form):
         parts = _search_parts(data["text"])
         if parts:
             conditions.append(RulesTextHas(parts))
+        if data["tag"]:
+            conditions.append(HasTags(tuple(UUID(tag_id) for tag_id in data["tag"])))
         if data["rarity"]:
             conditions.append(RarityIn(tuple(data["rarity"])))
         if data["set"]:

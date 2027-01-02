@@ -5,7 +5,8 @@ from uuid import UUID
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
-from catalog.services import CardData, load_cards
+from catalog.services import CardData, load_cards, load_tags
+from catalog.tags import TagData
 
 _SETS = {"smp": "Sample Set", "smo": "Sample Set Two"}
 
@@ -123,6 +124,35 @@ _TEXTS = {
 }
 
 
+# Number, name, number of the parent tag, and positions in `_CARDS`.
+_TAGS = [
+    (1, "removal", None, []),
+    (2, "spot removal", 1, [6]),
+    (3, "draw", None, [2, 7]),
+    (4, "ramp", None, [9]),
+]
+
+
+def _oracle_id(index: int) -> UUID:
+    return UUID(f"00000000-0000-4000-9000-{index:012d}")
+
+
+def _sample_tags() -> list[TagData]:
+    def tag_id(number: int) -> UUID:
+        return UUID(f"00000000-0000-4000-a000-{number:012d}")
+
+    return [
+        TagData(
+            id=tag_id(number),
+            name=name,
+            slug=name.replace(" ", "-"),
+            parent_ids=(tag_id(parent),) if parent else (),
+            oracle_ids=tuple(_oracle_id(card) for card in cards),
+        )
+        for number, name, parent, cards in _TAGS
+    ]
+
+
 def _sample_cards() -> list[CardData]:
     cards = []
     for index, card in enumerate(_CARDS, start=1):
@@ -134,7 +164,7 @@ def _sample_cards() -> list[CardData]:
             CardData(
                 # Fixed and obviously made up, so loading twice changes nothing.
                 scryfall_id=UUID(f"00000000-0000-4000-8000-{index:012d}"),
-                oracle_id=UUID(f"00000000-0000-4000-9000-{index:012d}"),
+                oracle_id=_oracle_id(index),
                 name=name,
                 lang="en",
                 type_line=type_line,
@@ -165,6 +195,7 @@ class Command(BaseCommand):
         if not settings.DEBUG:
             raise CommandError("Made-up cards are for Local only: DEBUG is off.")
         result = load_cards(_sample_cards())
+        load_tags(_sample_tags())
         self.stdout.write(
             f"{result.new} new, {result.changed} changed. "
             "To import copies of them, upload tests/fixtures/sample-manabox.csv."

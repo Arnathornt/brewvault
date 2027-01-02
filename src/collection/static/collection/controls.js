@@ -10,6 +10,8 @@ function setUpSelects(root) {
     const panel = select.querySelector("[popover]");
     const search = panel.querySelector('input[type="search"]');
     const options = [...panel.querySelectorAll(".select-option")];
+    // Checkboxes choose several, so choosing does not close the panel.
+    const several = !!panel.querySelector('input[type="checkbox"]');
     const visible = () => options.filter((option) => !option.hidden);
 
     const filter = () => {
@@ -23,9 +25,16 @@ function setUpSelects(root) {
     search.hidden = options.length < SEARCH_FROM;
     search.addEventListener("input", filter);
 
+    const title = (input) => input.closest("label").querySelector(".select-title").textContent;
     const showChoice = () => {
-      const chosen = panel.querySelector('input[type="radio"]:checked');
-      if (chosen) value.textContent = chosen.closest("label").querySelector(".select-title").textContent;
+      const chosen = [...panel.querySelectorAll(".select-option input:checked")].map(title);
+      if (!several) {
+        if (chosen.length) value.textContent = chosen[0];
+      } else if (!chosen.length) {
+        value.textContent = select.dataset.emptyLabel;
+      } else {
+        value.textContent = chosen.length > 2 ? `${chosen.length} ${select.dataset.plural}` : chosen.join(", ");
+      }
     };
     panel.addEventListener("change", showChoice);
     // A browser may restore the radios on reload or Back, but not the text of the button.
@@ -35,12 +44,13 @@ function setUpSelects(root) {
       if (event.newState !== "open") return;
       search.value = "";
       filter();
-      (search.hidden ? panel.querySelector('input[type="radio"]:checked') : search)?.focus();
+      const first = panel.querySelector(".select-option input:checked") || (several && options[0]?.querySelector("input"));
+      (search.hidden ? first : search)?.focus();
     });
 
     // The arrow keys also send a click, with a count of 0: only a real click closes.
     panel.addEventListener("click", (event) => {
-      if (event.detail > 0 && event.target.closest(".select-option")) setTimeout(close);
+      if (!several && event.detail > 0 && event.target.closest(".select-option")) setTimeout(close);
     });
 
     panel.addEventListener("keydown", (event) => {
@@ -48,16 +58,29 @@ function setUpSelects(root) {
         event.preventDefault();
         visible()[0]?.querySelector("input").focus();
       }
+      // The browser moves between radios with the arrows, but not between checkboxes.
+      if (several && event.target.type === "checkbox" && ["ArrowDown", "ArrowUp"].includes(event.key)) {
+        event.preventDefault();
+        const shown = visible().map((option) => option.querySelector("input"));
+        const next = shown.indexOf(event.target) + (event.key === "ArrowDown" ? 1 : -1);
+        (next < 0 && !search.hidden ? search : shown[next])?.focus();
+      }
       if (event.key !== "Enter") return;
       // Enter would send the whole form.
       event.preventDefault();
-      let radio = event.target;
+      let choice = event.target;
       if (event.target === search) {
         // With nothing typed, Enter only closes. A search never picks "Any set" and the like.
         const match = search.value.trim() && visible().find((option) => !("empty" in option.dataset));
-        radio = match ? match.querySelector("input") : null;
+        choice = match ? match.querySelector("input") : null;
+        if (several && choice) {
+          // Ready to search for the next one.
+          if (!choice.checked) choice.click();
+          search.select();
+          return;
+        }
       }
-      if (radio && !radio.checked) radio.click();
+      if (!several && choice && !choice.checked) choice.click();
       close();
     });
 
