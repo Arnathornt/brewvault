@@ -36,6 +36,8 @@ class CardData:
     mana_cost: str = ""
     color_identity: list[str] = field(default_factory=list)
     finishes: list[str] = field(default_factory=list)
+    # `Card.rules_text` is not here: PostgreSQL generates it from this one (ADR 0026).
+    oracle_text: str = ""
 
 
 @dataclass(frozen=True)

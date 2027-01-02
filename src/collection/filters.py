@@ -77,6 +77,11 @@ class TypeHasWords:
 
 
 @dataclass(frozen=True)
+class RulesTextHas:
+    parts: tuple[str, ...]  # words or phrases, each somewhere in the rules text, ignoring case
+
+
+@dataclass(frozen=True)
 class RarityIn:
     rarities: tuple[str, ...]
 
@@ -105,6 +110,7 @@ Condition = (
     | CommanderColors
     | PriceBetween
     | TypeHasWords
+    | RulesTextHas
     | RarityIn
     | SetIs
     | ManaValueBetween
@@ -163,6 +169,14 @@ def to_q(condition: Condition) -> Q:
             q = Q()
             for word in words:
                 q &= Q(card__type_line__iregex=rf"\y{re.escape(word)}\y")
+            return q
+        case RulesTextHas(parts):
+            q = Q()
+            for part in parts:
+                # Scryfall writes loyalty costs with a minus sign (U+2212), which is hard to type.
+                q &= Q(card__rules_text__icontains=part) | Q(
+                    card__rules_text__icontains=part.replace("-", "\u2212")
+                )
             return q
         case _:
             assert_never(condition)

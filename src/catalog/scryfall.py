@@ -103,6 +103,12 @@ def _to_card(raw: dict[str, Any]) -> CardData:
     else:
         costs = (face.get("mana_cost") for face in raw.get("card_faces", []))
         mana_cost = " // ".join(cost for cost in costs if cost)
+    if "oracle_text" in raw:
+        oracle_text = raw["oracle_text"]
+    else:
+        texts = (face.get("oracle_text") for face in raw.get("card_faces", []))
+        # Without repeats: both faces of a reversible card say the same.
+        oracle_text = "\n//\n".join(dict.fromkeys(text for text in texts if text))
     prices = raw["prices"]
 
     def price(key: str) -> Decimal | None:
@@ -126,6 +132,7 @@ def _to_card(raw: dict[str, Any]) -> CardData:
         price_eur=price("eur"),
         price_eur_foil=price("eur_foil"),
         mana_cost=mana_cost,
+        oracle_text=oracle_text,
         color_identity=raw.get("color_identity", []),
         finishes=[_FINISHES[name] for name in raw.get("finishes", []) if name in _FINISHES],
     )

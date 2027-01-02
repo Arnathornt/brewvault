@@ -15,8 +15,10 @@ types:
 imports:  ## module boundaries (ADR 0001)
 	uv run lint-imports
 
+# No system checks here: with a generated column (ADR 0026) they connect to the database to ask its
+# version. `tests/integration/test_system_checks.py` runs them instead.
 migrations:  ## models and migrations agree; the warning about an unreachable database is expected
-	uv run python -W ignore::RuntimeWarning manage.py makemigrations --check --dry-run
+	uv run python -W ignore::RuntimeWarning manage.py makemigrations --check --dry-run --skip-checks
 
 audit:  ## needs network, so it is not part of check
 	uv audit --locked

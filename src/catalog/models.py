@@ -1,5 +1,6 @@
 from django.contrib.postgres.fields import ArrayField
 from django.db import models
+from django.db.models import F, Func, Value
 
 
 class Card(models.Model):
@@ -16,6 +17,21 @@ class Card(models.Model):
     color_identity = ArrayField(models.TextField(), default=list)
     # `normal`, `foil` or `etched`. Empty means not known yet (ADR 0022).
     finishes = ArrayField(models.TextField(), default=list)
+    # The rules text as Scryfall publishes it; the faces are joined by a "//" line (ADR 0026).
+    oracle_text = models.TextField(blank=True, default="")
+    # PostgreSQL writes it: `oracle_text` without its reminder text, the part in brackets.
+    rules_text = models.GeneratedField(
+        expression=Func(
+            F("oracle_text"),
+            # The space before the bracket goes too, so that a phrase around it stays whole.
+            Value(r" *\([^)]*\)"),
+            Value(""),
+            Value("g"),
+            function="regexp_replace",
+        ),
+        output_field=models.TextField(),
+        db_persist=True,
+    )
     mana_value = models.DecimalField(max_digits=9, decimal_places=1)
     rarity = models.TextField()
     set_code = models.TextField()

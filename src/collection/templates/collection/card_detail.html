@@ -8,6 +8,12 @@
 
 <p>{{ card.set_name }} ({{ card.set_code|upper }}), number {{ card.collector_number }}. {{ card.type_line }}.</p>
 
+{% if card.oracle_text %}
+<h2>Rules text</h2>
+{# On one line: the spaces and line breaks inside are shown. #}
+<p class="whitespace-pre-line">{{ card.oracle_text|rules }}</p>
+{% endif %}
+
 <h2>Current price</h2>
 {% if card.missing_since %}<p class="text-danger">Old price: the card is no longer in the catalog file.</p>{% endif %}
 <div class="table-box">

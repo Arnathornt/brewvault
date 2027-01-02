@@ -1,5 +1,6 @@
 """The card page at /cards/<id>/: current prices, owned copies and price history."""
 
+from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
 from uuid import UUID
@@ -142,3 +143,17 @@ def test_the_copy_list_links_to_the_card(client: Client) -> None:
     add("Box")
 
     assert f'<a href="{URL}">Aaa Sentinel</a>' in client.get("/copies/").content.decode()
+
+
+def test_it_shows_the_rules_text_with_its_reminder_text_and_symbols(client: Client) -> None:
+    load_cards([replace(card(), oracle_text="{T}: Draw a card. (Then think.)")])
+
+    body = page(client)
+
+    assert "Rules text" in body
+    assert 'card-symbols/T.svg" alt="Tap"' in body
+    assert ": Draw a card. (Then think.)" in body
+
+
+def test_a_card_without_rules_text_has_no_section_for_it(client: Client) -> None:
+    assert "Rules text" not in page(client)

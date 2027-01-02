@@ -82,8 +82,8 @@ imported in F2.
 Filters are modelled as a query object (a list of conditions), so a future Scryfall-syntax parser can produce
 the same object.
 
-The commander filter uses `color_identity`, already stored (ADR 0021). The rules text filter needs Scryfall's
-`oracle_text`, which is not: a new column in `Card` and a catalog load.
+The commander filter uses `color_identity`, already stored (ADR 0021). The rules text filter uses the text
+stored by [ADR 0026](../adr/0026-store-the-rules-text.md).
 
 ### F1b Complete
 
@@ -101,6 +101,15 @@ The price range is in the currency that the list shows, without conversion. It c
 its finish, both ends included, and leaves out copies with no price. The commander filter shows the cards whose
 colour identity is inside the ticked colours, colourless ones included. It does not check whether a card is
 legal in Commander.
+
+**Rules text filter** (designed with the owner on 2027-01-02):
+
+- All the words must appear, in any order. Text inside `"quotes"` must appear exactly. Case is ignored.
+- A word also matches inside a longer word: `draw` finds `draws`.
+- Reminder text, in brackets, is ignored: `flying` does not find a card that only has reach.
+- The card page shows the whole text, with its symbols drawn.
+- Known limits: on a two-faced card the words may be on different faces, and a search can match the card's own name
+  in its text. Scryfall's `~` shortcut is not supported.
 
 **Add copies by hand** (designed with the owner on 2026-12-27), for a few single cards up to a whole booster
 box:

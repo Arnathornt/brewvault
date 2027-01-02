@@ -7,6 +7,8 @@ Use these words in code, tests, issues and UI.
 | **Card** | A specific printing as published by Scryfall, identified by its Scryfall ID. Lives in `catalog`. |
 | **Mana cost** | The symbols that must be paid to cast a card, such as `{2}{U}`. Lands have none. |
 | **Colour identity** | The colours of a card's mana cost, rules text and colour indicator together. It decides which decks of the Commander format may use it. |
+| **Rules text** | What a card says it does, as Scryfall publishes it (`oracle_text`). |
+| **Reminder text** | The part of the rules text in brackets that explains a rule. The rules text filter ignores it. |
 | **Copy** | One physical card that is owned. Three identical cards are three copies. |
 | **Finish** | `normal`, `foil` or `etched`. Copies with different finishes are not interchangeable. |
 | **Condition** | Physical state of a copy. |
